@@ -17,6 +17,16 @@ async function loadMe() {
   $("#newscan").hidden = !isQA();
   return d;
 }
+function themeSwitch() {
+  const cur = () => { try { return localStorage.getItem("vx-theme") || "auto"; } catch { return "auto"; } };
+  const paint = () => document.querySelectorAll("[data-th]").forEach(b => b.setAttribute("aria-pressed", b.dataset.th === cur()));
+  document.querySelectorAll("[data-th]").forEach(b => b.onclick = () => {
+    try { localStorage.setItem("vx-theme", b.dataset.th); } catch {}
+    if (b.dataset.th === "auto") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = b.dataset.th;
+    paint(); });
+  paint();
+}
+themeSwitch();
 async function loadTeam() { TEAM = await api("/api/users"); return TEAM; }
 
 function gnav(active) {
