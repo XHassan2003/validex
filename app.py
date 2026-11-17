@@ -1,5 +1,5 @@
 """
-QuickCheck Pro - whole-website UI and functional testing with a dashboard.
+Validex - black-box (website) and white-box (code) testing portal with test cases, bugs and reports.
 
     python app.py      -> http://localhost:8080   (PORT=xxxx to change)
 """
@@ -10,7 +10,7 @@ from datetime import timedelta
 
 from flask import Flask, Response, abort, jsonify, redirect, request, send_file, send_from_directory
 
-from qcpro import auth, bug_report, bugs, codegen, db, report, req_report, scanner, verdicts, views
+from qcpro import auth, bug_report, bugs, codegen, db, report, req_report, scanner, testcase_report, testcases, verdicts, views, whitebox
 from qcpro import requirements as reqmod
 from qcpro.rules import CATEGORY_LABEL, R
 
@@ -341,7 +341,11 @@ def new_bug():
     data = dict(request.form) if request.form else (request.get_json(silent=True) or {})
     if request.form:
         data["scan_images"] = request.form.getlist("scan_images")
-    return _bug_call(bugs.create, request.user, data, request.files.getlist("files"))
+    resp = _bug_call(bugs.create, request.user, data, request.files.getlist("files"))
+    tc = str(data.get("testcase_id") or "")
+    if tc.isdigit() and resp.status_code == 200:
+        db.x("UPDATE test_cases SET bug_id=? WHERE id=?", (resp.get_json()["id"], int(tc)))
+    return resp
 
 
 @app.get("/api/bugs/stats")
@@ -403,6 +407,186 @@ def bug_report_pdf():
     return send_file(out, as_attachment=True, download_name="bug-report.pdf")
 
 
+# ---------------- white box: uploaded code
+def _call(fn, *a, **kw):
+    try:
+        return jsonify(fn(*a, **kw))
+    except (bugs.Denied, testcases.Denied) as e:
+        return jsonify(error=str(e)), 403
+    except (ValueError, SyntaxError) as e:
+        return jsonify(error=str(e)), 400
+
+
+@app.get("/api/code")
+@auth.require()
+def code_list():
+    return jsonify(whitebox.listing())
+
+
+@app.post("/api/code")
+@auth.require()
+def code_upload():
+    if request.form.get("demo"):
+        return _call(whitebox.demo, request.user)
+    f = request.files.get("file")
+    if not f:
+        return jsonify(error="Choose a .zip, .py, .js or .html file to upload."), 400
+    return _call(whitebox.upload, request.user, f, request.form.get("name", ""))
+
+
+@app.get("/api/code/<int:cid>")
+@auth.require()
+def code_get(cid):
+    c = whitebox.get(cid)
+    return (jsonify(c), 200) if c else (jsonify(error="Code upload not found"), 404)
+
+
+@app.delete("/api/code/<int:cid>")
+@auth.require("qa", "admin")
+def code_delete(cid):
+    whitebox.delete(cid)
+    return jsonify(deleted=cid)
+
+
+@app.get("/api/code/<int:cid>/source")
+@auth.require()
+def code_source(cid):
+    return _call(lambda: {"path": request.args.get("path", ""), "text": whitebox.source(cid, request.args.get("path", ""))})
+
+
+@app.get("/api/code/<int:cid>/function")
+@auth.require()
+def code_function(cid):
+    return _call(whitebox.function, cid, request.args.get("id", ""))
+
+
+@app.get("/api/code/<int:cid>/suggest")
+@auth.require()
+def code_suggest(cid):
+    return _call(whitebox.suggest, cid, request.args.get("id", ""))
+
+
+@app.post("/api/code/<int:cid>/try")
+@auth.require()
+def code_try(cid):
+    """Runs a function with inputs straight away (nothing saved): the quick 'try it' table."""
+    b = request.get_json(silent=True) or {}
+    cases = [{"key": i, "inputs": c.get("inputs", ""), "expected": c.get("expected", "")} for i, c in enumerate(b.get("cases", [])[:60])]
+    return _call(whitebox.run_cases, cid, b.get("function", ""), cases)
+
+
+@app.post("/api/code/<int:cid>/pytest")
+@auth.require()
+def code_pytest(cid):
+    """Runs pytest code written in Code mode (nothing saved)."""
+    b = request.get_json(silent=True) or {}
+    return _call(whitebox.run_pytest, cid, b.get("script", ""), b.get("base_url", ""))
+
+
+# ---------------- test cases
+@app.get("/api/testcases")
+@auth.require()
+def tc_list():
+    a = request.args
+    return jsonify(testcases.listing(a.get("type"), a.get("status"), a.get("q"), a.get("codebase")))
+
+
+@app.get("/api/testcases/stats")
+@auth.require()
+def tc_stats():
+    return jsonify(testcases.stats())
+
+
+@app.post("/api/testcases")
+@auth.require()
+def tc_create():
+    return _call(testcases.create, request.user, request.get_json(silent=True) or {})
+
+
+@app.post("/api/testcases/bulk")
+@auth.require()
+def tc_bulk():
+    b = request.get_json(silent=True) or {}
+    out, problems = [], []
+    for c in b.get("cases", [])[:100]:
+        try:
+            out.append(testcases.create(request.user, c))
+        except testcases.Denied as e:
+            return jsonify(error=str(e)), 403
+        except ValueError as e:
+            problems.append(str(e))
+    return jsonify(created=out, problems=problems)
+
+
+@app.post("/api/testcases/import")
+@auth.require()
+def tc_import():
+    f = request.files.get("file")
+    if not f:
+        return jsonify(error="Choose a .csv, .json or .txt file."), 400
+    content = f.read().decode("utf-8", errors="replace")
+    return _call(testcases.import_file, request.user, content, f.filename,
+                 {"codebase_id": request.form.get("codebase_id"), "base_url": request.form.get("base_url", "")})
+
+
+@app.post("/api/testcases/run")
+@auth.require()
+def tc_run():
+    b = request.get_json(silent=True) or {}
+    ids = [int(i) for i in b.get("ids", []) if str(i).isdigit()][:100]
+    base = b.get("base_url") or request.host_url.rstrip("/") + "/demo/"
+    return _call(testcases.run, request.user, ids, base)
+
+
+@app.get("/api/testcases/<int:tid>")
+@auth.require()
+def tc_get(tid):
+    c = testcases.get(tid)
+    return (jsonify(c), 200) if c else (jsonify(error="Test case not found"), 404)
+
+
+@app.put("/api/testcases/<int:tid>")
+@auth.require()
+def tc_update(tid):
+    return _call(testcases.update, request.user, tid, request.get_json(silent=True) or {})
+
+
+@app.delete("/api/testcases/<int:tid>")
+@auth.require()
+def tc_delete(tid):
+    return _call(lambda: (testcases.delete(request.user, tid), {"deleted": tid})[1])
+
+
+@app.get("/api/testcases/<int:tid>/code")
+@auth.require()
+def tc_code(tid):
+    c = testcases.get(tid)
+    if not c:
+        abort(404)
+    return jsonify(code=testcases.to_code(c), filename=f"test_{c['code'].lower().replace('-', '_')}.py")
+
+
+@app.get("/testruns/<path:name>")
+def testrun_shots(name):
+    if not auth.current():
+        abort(404)
+    return send_from_directory(db.DATA / "testruns", name)
+
+
+@app.get("/api/testcase-report")
+@auth.require()
+def tc_report_html():
+    return testcase_report.build()
+
+
+@app.get("/api/testcase-report.pdf")
+@auth.require()
+def tc_report_pdf():
+    out = db.DATA / "testcase-report.pdf"
+    testcase_report.pdf(out)
+    return send_file(out, as_attachment=True, download_name="validex-test-case-report.pdf")
+
+
 # ---------------- practice website with deliberate bugs, served at /demo
 @app.get("/demo/sitemap.xml")
 def demo_sitemap():
@@ -421,7 +605,7 @@ def practice(name="index.html"):
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 8080))
     db.x("UPDATE scans SET status='error', error='Stopped: the server was restarted during the scan' WHERE status='running'")
-    print(f"\n  QuickCheck Pro dashboard:  http://localhost:{port}\n  Practice site:             http://localhost:{port}/demo\n")
+    print(f"\n  Validex dashboard:         http://localhost:{port}\n  Practice site:             http://localhost:{port}/demo\n")
     if not auth.has_users():
         print("  First run: open the dashboard to create the admin account.\n")
     app.run(host="127.0.0.1", port=port, threaded=True)

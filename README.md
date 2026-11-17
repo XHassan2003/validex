@@ -1,7 +1,71 @@
-# QuickCheck Pro
-**By Syed Umer Ali Qazi** · the upgraded version of QuickCheck UI
+# Validex
+**By Syed Umer Ali Qazi** · codebase name: QuickCheck Pro (`qcpro/`)
 
-Enter one website address. QuickCheck Pro finds every page on the site, opens
+Validex is a testing portal with logins for Admin, QA and Developer users. It does
+**black-box testing** of websites, **white-box testing** of source code, keeps
+**test cases** that QA writes or uploads, and runs a full **bug life cycle**
+(QA reports → Dev fixes with comments and uploads → QA closes or reopens),
+with reports and role-specific dashboards.
+
+| Professor's checklist | Where it is |
+|---|---|
+| Login page | `/login`, first-run admin setup |
+| User management (QA, Dev, Admin) | **User management** (admins) |
+| QA: test case report & upload | **Test cases**: write, upload (CSV/JSON/TXT), run, test case report |
+| Dev: fixed + comment & upload | Bug page → **Mark fixed** (comment required, files attached) |
+| QA: close & reopen | Bug page → **Close as verified** / **Reopen** |
+| Report | Test case, bug, quality and requirements reports (HTML + PDF) |
+| Dashboard | Role-specific dashboard on login |
+
+## White-box testing (code)
+
+**White box (code)** → upload a `.zip` of a project (or one `.py`/`.js`/`.html`
+file), or click **Use the practice code**. Validex then shows:
+
+- **Functions**: every Python function with parameters, **cyclomatic complexity**
+  (= number of basis paths = minimum test cases for basis path testing) and branch count.
+- **Code issues** (static analysis with Python's `ast` module): hard-coded secrets,
+  `eval`/`exec`, SQL built from strings (SQL injection), `debug=True`, bare and
+  silent `except`, mutable default arguments, unused imports/variables, missing
+  docstrings, functions that are too complex. JavaScript/HTML get pattern checks
+  (eval, innerHTML, console.log, secrets, http:// resources, inline handlers).
+  Every issue has a **Report bug** button.
+- **Function lab** (click a function), with a **No-code / Code** switch:
+  - *No-code*: a table of inputs → expected output. **Suggest inputs (BVA + EP)**
+    fills in boundary values and equivalence classes from each parameter's type
+    and default. Expected values can be a value (`10`, `"Gold"`, `[1, 2]`) or
+    `raises ValueError`.
+  - *Code*: the same tests as pytest code, editable, run with pytest.
+  - After a run: pass/fail per row, the source with **covered / missed / one-branch-only
+    lines highlighted**, **statement coverage** and **branch coverage** (true/false
+    outcome of every `if`, `while` and `for`).
+  - **Save rows as test cases**, or **Report failures as a bug**.
+
+Python functions run in a separate process with a 15-second limit. That stops
+infinite loops and crashes, but it is not a security sandbox: only upload code
+you trust.
+
+## Test cases
+
+**Test cases** is where QA manages tests. Three types, one list:
+
+| Type | What it is | How it runs |
+|---|---|---|
+| Black box | Steps on a website (goto, fill, click, expect_text…) | Chromium, screenshot after every step |
+| White box | One function: inputs → expected | Separate Python process, with coverage |
+| Code | Any pytest code (unit tests or Playwright) | pytest |
+
+- **New test case**, **Upload test cases** (samples: `static/samples/test_cases.csv`
+  for black box, `static/samples/whitebox_cases.csv` for white box), **Run selected / Run all**.
+- Each case keeps a **run history**; **View as code** shows any no-code case as pytest.
+- A failed case → **Report bug from this failure**, pre-filled and linked back to the case.
+- **Test case report** (HTML + PDF): results by type, white-box coverage per function,
+  static analysis, and every case with expected vs actual.
+- QA and Admin write and run test cases; Developers can view and run them to check fixes.
+
+## Black-box testing (websites)
+
+Enter one website address. Validex finds every page on the site, opens
 each one in a real Chromium browser, runs 60+ checks across six categories,
 scores the site out of 100, and shows everything on a dashboard: what's
 lacking, where it is, and how to fix it. It also writes a Pytest test file
@@ -206,10 +270,16 @@ qcpro/req_report.py         Requirements report (HTML and PDF)
 qcpro/auth.py               Users, password hashing, login sessions, role checks
 qcpro/bugs.py               Bug life cycle, permissions, history, uploads, re-test, statistics
 qcpro/bug_report.py         Bug report (HTML and PDF)
+qcpro/whitebox.py           Code upload, static analysis, suggested inputs, running functions
+qcpro/fn_runner.py          Runs one function in its own process and measures coverage
+qcpro/testcases.py          Test cases: create, upload, run, history, view as code
+qcpro/testcase_report.py    Test case report (HTML and PDF)
 static/login.html           Login and first-run setup
 static/team.js              Dashboards, bugs, bug pages, report-bug form, team management
+static/portal.js            White box (code, function lab, coverage) and test case screens
 static/                     Dashboard (index.html, app.js, charts.js, style.css)
 tests/test_scan.py          Pytest wrapper for CI
 get_assets.py               Optional axe-core download
 demo_site/                  Practice website with deliberate bugs (served at /demo)
+demo_code/                  Practice code with deliberate bugs ("Use the practice code")
 ```

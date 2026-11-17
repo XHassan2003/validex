@@ -1,4 +1,4 @@
-// QuickCheck Pro: login-aware team features (dashboards, bugs, users)
+// Validex: login-aware team features (dashboards, bugs, users)
 let USER = null, ROLES = {}, TEAM = [], BUGSRC = [], bugFilter = {status: "open", severity: "", assignee: "", mine: false, q: ""};
 const ST_LABEL = {new: "New", assigned: "Assigned", in_progress: "In progress", fixed: "Fixed · awaiting QA", reopened: "Reopened", closed: "Closed"};
 const ST_COLOR = {new: "var(--minor)", assigned: "#2563EB", in_progress: "#7C3AED", fixed: "var(--accent)", reopened: "var(--fail)", closed: "var(--pass)"};
@@ -20,13 +20,15 @@ async function loadMe() {
 async function loadTeam() { TEAM = await api("/api/users"); return TEAM; }
 
 function gnav(active) {
-  const items = [["home", "Dashboard"], ["bugs", "Bugs"], ...(isAdmin() ? [["users", "Team"]] : [])];
+  const items = [["home", "Dashboard"], ["tests", "Test cases"], ["code", "White box (code)"], ["bugs", "Bugs"], ...(isAdmin() ? [["users", "User management"]] : [])];
   $("#gnav").innerHTML = items.map(([k, l]) => `<a href="#/${k}" ${active === k ? 'aria-current="page"' : ""}>${l}${k === "bugs" && USER._open ? `<span class="n">${USER._open}</span>` : ""}</a>`).join("");
 }
 
 // ------------------------------------------------------------------ dashboard per role
 async function home() {
-  const [d, scans] = await Promise.all([api("/api/me"), api("/api/scans")]);
+  const here = location.hash;
+  const [d, scans, tcs, codes] = await Promise.all([api("/api/me"), api("/api/scans"), api("/api/testcases/stats"), api("/api/code")]);
+  if (location.hash !== here) return;   // the user moved on while this was loading
   const st = d.stats; USER._open = st.open; gnav("home");
   const mine = st.mine || {};
   const hour = new Date().getHours(), hi = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
@@ -41,11 +43,17 @@ async function home() {
     todo = {title: "Fixed: re-test, then close or reopen", q: `/api/bugs?status=fixed`, empty: "No fixes waiting for QA."};
   }
   const list = await api(todo.q);
+  if (location.hash !== here) return;
   const maxP = Math.max(1, ...st.people.map(p => p.open + p.fixed + p.closed));
   const sevMax = Math.max(1, ...Object.values(st.by_severity));
   $("#main").innerHTML = `<div class="top"><div><h1>${hi}, ${esc(USER.name.split(" ")[0])}</h1><div class="sub">${esc(ROLES[USER.role])} dashboard</div></div>
-    <div class="actions">${isQA() ? `<a class="btn" href="#/new">New scan</a><button class="btn primary" onclick="bugForm({})">Report a bug</button>` : `<a class="btn primary" href="#/bugs" onclick="bugFilter.mine = true">My bugs</a>`}</div></div>
+    <div class="actions">${isQA() ? `<a class="btn" href="#/new">Black box: scan a website</a><a class="btn" href="#/code">White box: upload code</a><a class="btn" href="#/tests">Test cases</a><button class="btn primary" onclick="bugForm({})">Report a bug</button>` : `<a class="btn primary" href="#/bugs" onclick="bugFilter.mine = true">My bugs</a>`}</div></div>
     <div class="grid" style="grid-template-columns:repeat(${kpis.length},1fr);margin-bottom:16px">${kpis.map(([l, v, c]) => `<div class="kpi ${c}"><b>${v ?? 0}</b><span>${l}</span></div>`).join("")}</div>
+    <div class="grid g4" style="margin-bottom:16px">${[["tests", "Test cases", tcs.total, `${tcs.by_status.pass} passed · ${tcs.by_status.fail} failed · ${tcs.by_status.not_run} not run`],
+        ["tests", "Test pass rate", tcs.pass_rate == null ? "–" : tcs.pass_rate + "%", `${tcs.runs_week} runs this week`],
+        ["code", "Code uploads (white box)", codes.length, `${codes.reduce((n, c) => n + c.functions, 0)} functions · ${codes.reduce((n, c) => n + c.issues, 0)} code issues`],
+        ["new", "Website scans (black box)", scans.length, scans[0] ? `latest score ${(scans[0].scores || {}).overall ?? "–"}` : "none yet"]]
+      .map(([h, l, v, sub]) => `<a class="kpi linkkpi" href="#/${h}"><b>${v}</b><span>${l}</span><small>${sub}</small></a>`).join("")}</div>
     <div class="grid g3">
       <div class="card" style="display:flex;flex-direction:column;align-items:center"><h2 style="align-self:stretch">Bugs by status <small>${total} total</small></h2>
         ${Charts.donut(Object.entries(bs).map(([k, v]) => ({label: ST_LABEL[k], value: v, color: getComputedStyle(document.documentElement).getPropertyValue(ST_COLOR[k].replace(/var\((.*)\)/, "$1")).trim() || ST_COLOR[k]})), {center: st.open, sub: "open"})}
@@ -214,7 +222,8 @@ async function bugForm(pre) {
     e.preventDefault();
     const fd = new FormData(), v = id => $(id).value;
     Object.entries({title: v("#bt"), severity: v("#bs"), assignee_id: v("#ba"), page_url: v("#bp"), description: v("#bd"), steps: v("#bst"), expected: v("#be"), actual: v("#bac"),
-      rule: pre.rule || "", selector: pre.selector || "", snippet: pre.snippet || "", scan_id: pre.scan_id || "", source: pre.rule ? "scan" : "manual"}).forEach(([k, x]) => fd.append(k, x));
+      rule: pre.rule || "", selector: pre.selector || "", snippet: pre.snippet || "", scan_id: pre.scan_id || "", testcase_id: pre.testcase_id || "",
+      source: pre.rule ? "scan" : pre.testcase_id ? "testcase" : pre.selector ? "code" : "manual"}).forEach(([k, x]) => fd.append(k, x));
     document.querySelectorAll(".si:checked").forEach(c => fd.append("scan_images", c.value));
     [...$("#bf2").files].forEach(f => fd.append("files", f));
     try { const b = await api("/api/bugs", {method: "POST", body: fd}); d.close(); location.hash = `#/bug/${b.id}`; }

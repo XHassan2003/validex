@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Log in · QuickCheck Pro</title>
+<title>Log in · Validex</title>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/style.css">
 <style>
@@ -30,7 +30,7 @@ input[type=text],input[type=password]{width:100%;padding:11px 12px;border:1px so
 <body>
 <section class="left">
   <div>
-    <div class="brand"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="7" fill="#0D9488"/><path d="M8 15.5l4.5 4.5L22 10" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>QuickCheck Pro</span></div>
+    <div class="brand"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="7" fill="#0D9488"/><path d="M8 15.5l4.5 4.5L22 10" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Validex</span></div>
     <h1>Test the site, track every bug, prove every fix.</h1>
     <p>Scans find the problems. QA reports them as bugs, developers fix them, and QA re-tests before anything is closed.</p>
     <ul class="flow">
@@ -56,7 +56,7 @@ const post = (u, b) => fetch(u, {method: "POST", headers: {"Content-Type": "appl
   if (st.user) { location.href = "/"; return; }
   const f = $("#f");
   if (st.setup_needed) {
-    f.innerHTML = `<h2>Set up QuickCheck Pro</h2><p class="sub">First run: create the admin account. You can add QA and developer accounts afterwards.</p>
+    f.innerHTML = `<h2>Set up Validex</h2><p class="sub">First run: create the admin account. You can add QA and developer accounts afterwards.</p>
       <label for="name">Your name</label><input id="name" type="text" autocomplete="name" placeholder="Syed Umer Ali Qazi">
       <label for="u">Username</label><input id="u" type="text" autocomplete="username" required>
       <label for="p">Password <span class="muted" style="font-weight:500">(6+ characters)</span></label><input id="p" type="password" autocomplete="new-password" required>

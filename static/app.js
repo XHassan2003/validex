@@ -1,4 +1,4 @@
-// QuickCheck Pro dashboard
+// Validex dashboard
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 const SEV = ["critical", "serious", "moderate", "minor"];
@@ -27,8 +27,11 @@ async function route() {
   closeDrawer();
   const [, a, id, tab] = location.hash.split("/");
   if (!a) { location.hash = "#/home"; return; }
-  if (["home", "bugs", "bug", "users"].includes(a) || (a === "new" && !isQA())) {
+  if (["home", "bugs", "bug", "users", "code", "tests", "test"].includes(a) || (a === "new" && !isQA())) {
     S = null; nav(); recent();
+    if (a === "code") return !id ? codeList() : tab === "fn" ? fnLab(id, decodeURIComponent(location.hash.split("/").slice(4).join("/"))) : codeView(id, tab || "functions");
+    if (a === "tests") return testsView();
+    if (a === "test") return testView(id);
     return a === "bugs" ? bugsView() : a === "bug" ? bugView(id) : a === "users" ? usersView() : home();
   }
   if (a === "new") { S = null; nav(); gnav(""); recent(); return newScan(); }

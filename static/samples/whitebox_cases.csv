@@ -1,0 +1,11 @@
+case_id,title,function,inputs,expected,priority
+WB-01,No fine when returned on time,calculate_fine,"0, 'public'",0,medium
+WB-02,Fine for exactly 1 day late (boundary),calculate_fine,"1, 'public'",10,high
+WB-03,Students pay half,calculate_fine,"10, 'student'",50,medium
+WB-04,Fine is capped at 500,calculate_fine,"200, 'public'",500,medium
+WB-05,Negative days are rejected,calculate_fine,-1,raises ValueError,high
+WB-06,Member can borrow a 5th book,can_borrow,"20, 4",True,medium
+WB-07,Member can't borrow a 6th book (boundary),can_borrow,"20, 5",False,high
+WB-08,Search ignores letter case,search_books,"['Clean Code'], 'clean'",['Clean Code'],medium
+WB-09,Valid ISBN is accepted,is_valid_isbn,'0306406152',True,low
+WB-10,Gold level at exactly 1000 points,grade_member,1000,'Gold',low

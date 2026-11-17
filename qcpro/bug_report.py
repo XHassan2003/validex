@@ -60,7 +60,7 @@ td,th{{text-align:left;padding:5px 6px;border-bottom:1px solid #E2E6EC}} .bar{{d
 section{{border:1px solid #E2E6EC;border-radius:8px;padding:10px 14px;margin:10px 0;break-inside:avoid}} .meta{{color:#5B6577;font-size:12px}}
 .pics{{display:flex;gap:8px;flex-wrap:wrap}} .pics img{{max-width:300px;max-height:180px;border:1px solid #ccd;border-radius:5px}} p{{margin:4px 0}}
 </style></head><body>
-<h1>Bug report</h1><div class=meta>Generated {datetime.now().strftime('%d %b %Y, %H:%M')} by QuickCheck Pro</div>
+<h1>Bug report</h1><div class=meta>Generated {datetime.now().strftime('%d %b %Y, %H:%M')} by Validex</div>
 <div class=kpi><div><b>{st['total']}</b>bugs in total</div><div><b>{st['open']}</b>open</div><div><b>{st['by_status']['fixed']}</b>awaiting QA</div>
 <div><b>{st['by_status']['closed']}</b>closed</div><div><b>{fix_time(st['avg_fix_hours'])}</b>average time to fix</div>
 <div><b>{st['reopen_rate'] if st['reopen_rate'] is not None else '–'}%</b>reopen rate</div></div>
