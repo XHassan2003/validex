@@ -1,0 +1,30 @@
+name: QuickCheck Pro
+
+on: [push, pull_request, workflow_dispatch]
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    env:
+      PORT: "8080"
+      SCAN_URL: http://localhost:8080/demo/   # change to your real site
+      SCAN_MODE: both
+      SCAN_DEPTH: standard
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt && python -m playwright install --with-deps chromium
+      - run: python get_assets.py
+      - name: Start practice site
+        run: |
+          nohup python app.py > server.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:8080/demo/ >/dev/null && break; sleep 1; done
+      - run: pytest --html=reports/quickcheck-pro.html --self-contained-html
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: quickcheck-pro-report
+          path: |
+            reports/
+            data/scans/

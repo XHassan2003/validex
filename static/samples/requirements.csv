@@ -1,0 +1,7 @@
+id,requirement
+REQ-01,No broken links
+REQ-02,There must be no JavaScript errors
+REQ-03,All images must load
+REQ-04,Text must have enough colour contrast
+REQ-05,Page size under 1 MB
+REQ-06,Missing pages should return a proper 404 page

@@ -1,0 +1,12 @@
+case_id,title,action,target,value
+TC01,Home page shows the library name,goto,,/
+TC01,,expect_title,,Greenfield
+TC01,,expect_count,ul.books li,3
+TC02,Login works with correct details,goto,,/login
+TC02,,fill,#user,student
+TC02,,fill,#pass,library123
+TC02,,click,#submit,
+TC02,,expect_text,#message,Welcome back
+TC03,Events link opens the events page,goto,,/
+TC03,,click,"text=""Events""",
+TC03,,expect_url,,/events

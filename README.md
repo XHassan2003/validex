@@ -1,0 +1,215 @@
+# QuickCheck Pro
+**By Syed Umer Ali Qazi** · the upgraded version of QuickCheck UI
+
+Enter one website address. QuickCheck Pro finds every page on the site, opens
+each one in a real Chromium browser, runs 60+ checks across six categories,
+scores the site out of 100, and shows everything on a dashboard: what's
+lacking, where it is, and how to fix it. It also writes a Pytest test file
+from what it found, so CI can catch anything that breaks later.
+
+## Run it
+
+```powershell
+python -m venv .venv
+.venv\Scripts\activate                 # macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+python -m playwright install chromium
+python get_assets.py                   # optional: downloads axe-core (see below)
+python app.py
+```
+
+Open http://localhost:8080 and click **Use the practice site**, then **Start scan**.
+Different port: `$env:PORT=8765; python app.py`.
+
+## Login, roles and bug tracking
+
+**First run:** opening the dashboard asks you to create the **admin** account. Tick
+*Also create demo accounts* to get **qa / qa12345** and **dev / dev12345** for a presentation.
+After that, everyone logs in at `/login`. Passwords are stored as salted PBKDF2 hashes.
+
+| Role | Can do |
+|---|---|
+| **Admin** | Everything, plus **Team**: add users, change roles, reset passwords, turn accounts off (the last admin can't be removed) |
+| **QA** | Run scans and requirement tests, **report bugs** (from any issue, failed requirement or scenario, or by hand), assign them, **re-test**, **close** or **reopen** |
+| **Developer** | See all bugs, **start work** on and **mark fixed** the bugs assigned to them, with a required comment and uploads. Can't run scans or close bugs |
+
+**Bug life cycle**
+
+```
+New → Assigned → In progress → Fixed → Closed
+                     ↑            │       │
+                     └─ Reopened ←┴───────┘   (QA: the fix didn't work)
+```
+
+- **Report bug** buttons sit next to every issue in *Issues*, every problem in a page's
+  details, and every failed requirement. The form is pre-filled with the page, element,
+  severity, how-to-fix advice and the scan's screenshots. It warns you if the same problem
+  already has an open bug.
+- Each bug page shows a progress bar, details, all evidence and uploads, and a full
+  **history** of who did what and when, with comments, files and screenshots.
+- **Re-test on the live site** (QA) re-runs the bug's check on its page and adds the result
+  and a fresh screenshot to the history, so the close or reopen decision has proof.
+- Developers must say what they fixed; QA must say why they're reopening.
+
+**Dashboards** are different per role: QA sees open bugs, fixes awaiting their check,
+reopen rate and average time to fix; developers see their assigned bugs. Both get bugs by
+status and severity, a per-developer chart and recent activity.
+
+**Bug report** (Bugs → Bug report / PDF): totals, status and severity breakdowns, per-developer
+numbers, average time to fix, reopen rate, every open bug with its evidence images, and a
+table of all bugs.
+
+## Starting a scan
+
+- **What to test**: **UI** (accessibility, performance, SEO, mobile, security),
+  **Functional** (links, forms, buttons, JavaScript errors, 404 handling), or **Both**.
+- **How deep**: Quick (10 pages), Standard (40) or Deep (150).
+- **Advanced options**: only scan or skip certain paths, set your own page
+  limit, ignore robots.txt, and **log in first** to test pages behind a login.
+
+Pages are found from `sitemap.xml`, `robots.txt` and by following links, so
+pages that are only in the sitemap are found too. Several browser workers test
+pages at the same time.
+
+## Test requirements: test only what you ask for
+
+On **New scan**, the optional **Test requirements** box takes requirements three ways,
+and they can be mixed:
+
+- **Write**: one requirement per line, in plain English. An ID like `R1:` is optional.
+- **Checklist**: tick exact checks from the full list, grouped by category.
+- **Import file**: `.txt` (one per line), `.csv` with a `requirement` column (and optional `id`),
+  `.csv` test cases (`case_id, title, action, target, value`), or `.json`
+  (`{"requirements": [...], "test_cases": [...]}`). Examples are in `static/samples/`.
+
+```
+R1: All images must have alt text
+R2: Pages must load in under 2 seconds
+R3: The contact form must reject an empty submission
+R4: Logging in with student / library123 should show "Welcome back"
+R5: Search for "karachi" on /search should show "A Short History of Karachi"
+R6: On /login, type "student" into "Username", type "wrong" into "Password", click "Log in", then see "Wrong username or password"
+R7: Only test pages under /blog
+```
+
+Each line becomes one of:
+
+| Kind | Written like | What happens |
+|---|---|---|
+| **Checks** | names what to check: links, images, alt text, forms, titles, contrast, mobile, load time, security… | Only those checks run. Numbers set limits (“under 2 seconds”, “under 1 MB”). A page name (“the contact form”, “on /about”) limits it to matching pages |
+| **Scenario** | steps with quoted text: open, type … into …, click, press, select, then see … | The steps run in a real browser, with a screenshot after every step. Shortcuts: “log in with user / password … should show "…"”, “search for "…" … should show "…"” |
+| **Scope** | “Only test pages under /blog”, “Skip /admin” | Limits which pages are scanned |
+| **Not understood** | anything else | Shown in red in the preview and the report, and not run |
+
+An **Understood as** preview shows what each line turned into before you start. With
+requirements, the scan only runs what they need. Without any, it runs the full scan.
+
+Results:
+- **Requirements tab**: met / not met donut, a **traceability matrix** (requirement → mapped
+  tests → coverage → result), and evidence per requirement: failing pages with the exact
+  elements and screenshots, metrics, passing pages, and a screenshot after every scenario step.
+- **Requirements report** (Report & tests → Requirements report): the same as a PDF.
+- CI: `REQUIREMENTS=requirements.txt pytest` makes every requirement its own test.
+
+## What it checks
+
+| Category | Checks |
+|---|---|
+| **Accessibility** | Missing alt text, unlabelled fields, buttons and links with no name, colour contrast (calculated per element), page language, heading order, duplicate IDs, empty headings, main landmark, positive tabindex. With axe-core installed: axe's full WCAG rule set instead |
+| **Performance** | Full load time, server response (TTFB), Largest Contentful Paint, layout shift (CLS), page weight, request count, oversized images, heaviest files |
+| **SEO** | Title missing / length / duplicated across pages, meta description, h1, canonical link, social sharing tags, noindex, pages only reachable from the sitemap |
+| **Mobile** | Viewport tag, sideways scrolling on a 375px phone (and which element causes it), tap targets, tiny text |
+| **Security** | HTTPS, insecure files on secure pages, Content-Security-Policy, clickjacking protection, nosniff, HSTS, Referrer-Policy, server version leaks |
+| **Functionality** | Every link on the site (internal broken links are critical), redirect chains, JavaScript errors, files that fail to load, broken images, every form submitted **empty, with invalid values and with valid values**, stand-alone buttons, proper 404 page |
+
+Each problem has a severity (critical, serious, moderate, minor), the page,
+the exact element (CSS selector and HTML), a cropped screenshot of the element
+where possible, and advice on how to fix it.
+
+## Scores
+
+Each page gets a score out of 100 per category: failed rules cost points by
+severity (critical 25, serious 12, moderate 6, minor 2), with a bit more for
+repeat instances. The site's category score is 70% the average page and 30%
+the worst page, minus site-wide problems. The overall score is the average of
+the categories, graded A (90+) to F (under 60).
+
+## The dashboard
+
+- **Live scan**: pages tested so far, tests run, passed / warnings / failed, a live donut chart and a feed of finished pages.
+- **Overview**: overall score gauge and grade, KPIs, a pass/warn/fail donut, a category radar chart, category score bars, issues by severity, *Fix these first*, the pages needing the most work, the slowest pages, and the score over time.
+- **Issues**: every problem type grouped, filterable by category, severity and search, with how to fix it and every page, element and screenshot crop affected.
+- **Pages**: a sortable table of every page with its scores, load time, size and issues. Click a row for desktop and phone screenshots, performance metrics and every check that ran.
+- **Site map**: the whole site as a tree, coloured by page health.
+- **Compare**: pick an earlier scan of the same site and see score changes, what got fixed and what newly broke.
+- **Report & tests**: download the PDF report, open the HTML report, or download the generated test file.
+
+## The report
+
+*What's lacking and where*: a summary, category scores, the 10 fixes that
+matter most (with how to fix each), every issue by category with the pages,
+elements and crops, and a page-by-page table. Download it as a PDF.
+
+## Generated test code
+
+**Report & tests → Download test file** gives you a ready-to-run Pytest +
+Playwright file built from the scan. It locks in what works today:
+
+- every working page loads with the same title and main heading
+- every working internal link still works
+- forms that validate empty input keep doing so
+- pages without JavaScript errors stay that way
+
+Problems the scan found are included as expected failures (xfail). When one
+is fixed, pytest reports it as XPASS. Point it at another server with
+`BASE_ORIGIN=https://staging.example.com pytest test_yoursite.py`.
+
+## axe-core (optional)
+
+`python get_assets.py` downloads axe-core, the accessibility engine behind
+Google Lighthouse, into `vendor/`. When it's there, QuickCheck Pro uses
+axe-core's WCAG rules; when it isn't, the built-in accessibility rules run.
+The rest of the app needs no downloads: the charts are drawn in SVG.
+
+## Pytest / CI
+
+```bash
+python app.py                      # only needed for the practice site
+pytest --html=reports/report.html --self-contained-html
+SCAN_URL=https://your-site.com SCAN_MODE=ui SCAN_DEPTH=deep MIN_SCORE=80 pytest
+```
+
+Every check on every page becomes a test. Critical and serious problems fail;
+moderate and minor ones show as xfail. The GitHub Actions workflow runs a scan
+on every push and uploads the pytest report and screenshots. While it points at
+the practice site the build is red on purpose.
+
+## Files
+
+```
+app.py                      Flask server and API
+qcpro/scanner.py            Crawl + parallel browser workers + site-wide checks
+qcpro/crawl.py              URL clean-up, sitemap.xml, robots.txt, scope rules
+qcpro/checks/probe.js       Runs in each page: gathers everything in one pass
+qcpro/checks/ui.py          Accessibility, performance, SEO, mobile, security rules
+qcpro/checks/functional.py  Forms, buttons, link checker, 404 handling
+qcpro/rules.py              Every rule: category, severity, title, how to fix
+qcpro/scoring.py            Page, category and overall scores
+qcpro/db.py                 SQLite storage (data/quickcheck.db)
+qcpro/views.py              Queries for the dashboard, report and comparisons
+qcpro/report.py             HTML and PDF report
+qcpro/codegen.py            Generates the Pytest test file
+qcpro/requirements.py       Turns text, checklist and files into tests
+qcpro/steps.py              Runs scenario steps with a screenshot per step
+qcpro/verdicts.py           Decides met / not met and gathers evidence
+qcpro/req_report.py         Requirements report (HTML and PDF)
+qcpro/auth.py               Users, password hashing, login sessions, role checks
+qcpro/bugs.py               Bug life cycle, permissions, history, uploads, re-test, statistics
+qcpro/bug_report.py         Bug report (HTML and PDF)
+static/login.html           Login and first-run setup
+static/team.js              Dashboards, bugs, bug pages, report-bug form, team management
+static/                     Dashboard (index.html, app.js, charts.js, style.css)
+tests/test_scan.py          Pytest wrapper for CI
+get_assets.py               Optional axe-core download
+demo_site/                  Practice website with deliberate bugs (served at /demo)
+```

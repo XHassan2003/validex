@@ -1,0 +1,10 @@
+# One requirement per line. An ID like R1: is optional.
+R1: All images must have alt text
+R2: Pages must load in under 2 seconds
+R3: The contact form must reject an empty submission
+R4: Logging in with student / library123 should show "Welcome back"
+R5: No broken links
+R6: Search for "karachi" on /search should show "A Short History of Karachi"
+R7: Every page must have a title
+R8: The site must work on mobile phones
+R9: On /login, type "student" into "Username", type "wrong" into "Password", click "Log in", then see "Wrong username or password"

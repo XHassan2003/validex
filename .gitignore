@@ -1,0 +1,6 @@
+data/*
+!data/.gitkeep
+vendor/axe.min.js
+reports/
+__pycache__/
+.venv/

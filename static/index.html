@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QuickCheck Pro</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<aside class="side">
+  <div class="brand">
+    <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="7" fill="#0D9488"/><path d="M8 15.5l4.5 4.5L22 10" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <span>QuickCheck Pro<small>Website quality testing</small></span>
+  </div>
+  <div class="me" id="me"></div>
+  <a class="newbtn" href="#/new" id="newscan" hidden>New scan</a>
+  <nav class="nav" id="gnav" aria-label="Main"></nav>
+  <div id="scannav" hidden><h3 id="scanh">This scan</h3><nav class="nav" id="nav" aria-label="Scan sections"></nav></div>
+  <div><h3>Recent scans</h3><ul class="recent" id="recent"></ul></div>
+</aside>
+<main id="main"></main>
+<aside class="drawer" id="drawer" aria-hidden="true" aria-label="Page details"></aside>
+<dialog class="zoom" id="zoom"><img alt="Enlarged screenshot"></dialog>
+<dialog class="bugdlg" id="bugdlg" aria-label="Report a bug"></dialog>
+<script src="/static/charts.js"></script>
+<script src="/static/team.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>
