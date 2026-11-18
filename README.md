@@ -19,8 +19,10 @@ with reports and role-specific dashboards.
 
 ## White-box testing (code)
 
-**White box (code)** → upload a `.zip` of a project (or one `.py`/`.js`/`.html`
-file), or click **Use the practice code**. Validex then shows:
+**White box (code)** → **Link a folder or file** (type its path, e.g.
+`C:\Users\you\projects\my_app`; the code is read where it is and **Re-analyse**
+picks up changes), **upload a copy** (`.zip` or one `.py`/`.js`/`.html` file), or
+click **Use the practice app**. Validex then shows:
 
 - **Functions**: every Python function with parameters, **cyclomatic complexity**
   (= number of basis paths = minimum test cases for basis path testing) and branch count.
@@ -40,6 +42,19 @@ file), or click **Use the practice code**. Validex then shows:
     lines highlighted**, **statement coverage** and **branch coverage** (true/false
     outcome of every `if`, `while` and `for`).
   - **Save rows as test cases**, or **Report failures as a bug**.
+- **Routes & API tests** (grey box): every Flask / FastAPI / Django route found in
+  the code (with blueprint prefixes and the query parameters it reads) is called on
+  the running app: a normal request, numbers replaced with text, missing
+  parameters, unknown ids, empty and malformed bodies. Server errors (5xx) fail,
+  accepting bad input warns, PUT/PATCH/DELETE are not called. **Route coverage**
+  shows which routes the website scan and the API tests reached.
+
+## The practice app (`demo_code/`)
+
+One small Flask app, *Greenfield School Library*, tested both ways: Validex serves
+it at `/demo` (black box), and **Use the practice app** analyses the same folder
+(white box). Its deliberate bugs, and how each side finds them, are listed in
+`demo_code/README.md`. Run it alone with `python demo_code/webapp.py`.
 
 Python functions run in a separate process with a 15-second limit. That stops
 infinite loops and crashes, but it is not a security sandbox: only upload code
@@ -274,12 +289,13 @@ qcpro/whitebox.py           Code upload, static analysis, suggested inputs, runn
 qcpro/fn_runner.py          Runs one function in its own process and measures coverage
 qcpro/testcases.py          Test cases: create, upload, run, history, view as code
 qcpro/testcase_report.py    Test case report (HTML and PDF)
+qcpro/apitest.py            Route discovery, API tests on the live app, route coverage
 static/login.html           Login and first-run setup
 static/team.js              Dashboards, bugs, bug pages, report-bug form, team management
 static/portal.js            White box (code, function lab, coverage) and test case screens
 static/                     Dashboard (index.html, app.js, charts.js, style.css)
-tests/test_scan.py          Pytest wrapper for CI
+tests/test_scan.py          Pytest wrapper for CI (website scan)
+tests/test_whitebox.py      Tests for the white-box engine, using the practice app
 get_assets.py               Optional axe-core download
-demo_site/                  Practice website with deliberate bugs (served at /demo)
-demo_code/                  Practice code with deliberate bugs ("Use the practice code")
+demo_code/                  Practice app with deliberate bugs: served at /demo and used as practice code
 ```

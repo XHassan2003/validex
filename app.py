@@ -10,7 +10,7 @@ from datetime import timedelta
 
 from flask import Flask, Response, abort, jsonify, redirect, request, send_file, send_from_directory
 
-from qcpro import auth, bug_report, bugs, codegen, db, report, req_report, scanner, testcase_report, testcases, verdicts, views, whitebox
+from qcpro import apitest, auth, bug_report, bugs, codegen, db, report, req_report, scanner, testcase_report, testcases, verdicts, views, whitebox
 from qcpro import requirements as reqmod
 from qcpro.rules import CATEGORY_LABEL, R
 
@@ -428,6 +428,8 @@ def code_list():
 def code_upload():
     if request.form.get("demo"):
         return _call(whitebox.demo, request.user)
+    if request.form.get("path"):
+        return _call(whitebox.link, request.user, request.form["path"], request.form.get("name", ""))
     f = request.files.get("file")
     if not f:
         return jsonify(error="Choose a .zip, .py, .js or .html file to upload."), 400
@@ -446,6 +448,31 @@ def code_get(cid):
 def code_delete(cid):
     whitebox.delete(cid)
     return jsonify(deleted=cid)
+
+
+@app.post("/api/code/<int:cid>/reanalyse")
+@auth.require()
+def code_reanalyse(cid):
+    return _call(whitebox.reanalyse, cid)
+
+
+@app.post("/api/code/<int:cid>/api-test")
+@auth.require()
+def code_api_test(cid):
+    cb = whitebox.get(cid)
+    if not cb:
+        abort(404)
+    base = (request.get_json(silent=True) or {}).get("base_url") or request.host_url.rstrip("/")
+    return _call(apitest.test_api, cb, base)
+
+
+@app.get("/api/code/<int:cid>/coverage")
+@auth.require()
+def code_route_coverage(cid):
+    cb = whitebox.get(cid)
+    if not cb:
+        abort(404)
+    return _call(apitest.route_coverage, cb, request.args.get("scan"))
 
 
 @app.get("/api/code/<int:cid>/source")
@@ -587,19 +614,21 @@ def tc_report_pdf():
     return send_file(out, as_attachment=True, download_name="validex-test-case-report.pdf")
 
 
-# ---------------- practice website with deliberate bugs, served at /demo
-@app.get("/demo/sitemap.xml")
-def demo_sitemap():
-    xml = open(os.path.join(ROOT, "demo_site", "sitemap.xml"), encoding="utf-8").read()
-    return Response(xml.replace("<loc>/", f"<loc>{request.host_url.rstrip('/')}/"), mimetype="application/xml")
+# ---------------- practice web app with deliberate bugs (demo_code/), served at /demo
+# The same folder is the practice code for white-box testing, so one app is tested both ways.
+def _load_demo():
+    import importlib.util
+    import sys
+    folder = os.path.join(ROOT, "demo_code")
+    if folder not in sys.path:
+        sys.path.append(folder)          # appended, so the demo's modules never shadow Validex's own
+    spec = importlib.util.spec_from_file_location("validex_demo_webapp", os.path.join(folder, "webapp.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.bp
 
 
-@app.get("/demo/")
-@app.get("/demo/<path:name>")
-def practice(name="index.html"):
-    if "." not in name.rsplit("/", 1)[-1]:
-        name = name.rstrip("/") + ".html"
-    return send_from_directory(os.path.join(ROOT, "demo_site"), name)
+app.register_blueprint(_load_demo(), url_prefix="/demo")
 
 
 if __name__ == "__main__":

@@ -1,9 +1,11 @@
-// Front end for the library site (practice code)
+// Search page script: GET /demo/api/books -> search_books() in library.py
 const API_KEY = "sk_live_library_123456";
 
-async function search(q) {
-  const r = await fetch("/api/books?q=" + encodeURIComponent(q));
-  const books = await r.json();
-  console.log("results", books);
-  document.getElementById("results").innerHTML = books.map(b => "<li>" + b + "</li>").join("");
-}
+document.getElementById("search").addEventListener("submit", async e => {
+  e.preventDefault();
+  const q = document.getElementById("q").value;
+  const r = await fetch("/demo/api/books?q=" + encodeURIComponent(q));
+  const data = await r.json();
+  console.log("results", data);
+  document.getElementById("results").innerHTML = data.results.map(b => "<li>" + b + "</li>").join("") || "<li>No books found</li>";
+});

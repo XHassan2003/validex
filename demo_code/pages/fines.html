@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Late fine calculator | Greenfield Library</title></head>
+<body style="font-family:sans-serif;max-width:560px;margin:auto;padding:20px">
+<nav><a href="/demo/">Home</a></nav>
+<h1>Late fine calculator</h1>
+<p>Fines are Rs 10 per day late. Students pay half. Staff pay nothing. The most you can be fined is Rs 500.</p>
+<form id="fine">
+  <label for="days">Days late</label><br><input id="days" name="days" inputmode="numeric"><br><br>
+  <label for="type">Member type</label><br>
+  <select id="type" name="type"><option value="student">Student</option><option value="public">Public</option><option value="staff">Staff</option></select><br><br>
+  <button type="submit" id="calc">Calculate</button>
+</form>
+<p id="result" role="status"></p>
+<script>
+// Calls the server: GET /demo/api/fine -> calculate_fine() in library.py
+document.getElementById('fine').addEventListener('submit', async e => {
+  e.preventDefault();
+  const q = new URLSearchParams({days: document.getElementById('days').value, type: document.getElementById('type').value});
+  const r = await fetch('/demo/api/fine?' + q);
+  const out = document.getElementById('result');
+  if (!r.ok) { out.textContent = 'Something went wrong (' + r.status + ')'; return; }
+  const d = await r.json();
+  out.textContent = 'Fine: Rs ' + d.fine;
+});
+</script>
+</body></html>

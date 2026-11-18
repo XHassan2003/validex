@@ -4,6 +4,15 @@ import json
 
 MAX_BOOKS = 5
 FINE_PER_DAY = 10          # rupees
+BOOKS = ["The Silent Sea", "Numbers Everywhere", "A Short History of Karachi", "Clean Code", "Software Testing Basics"]
+MEMBERS = {"student": "library123", "teacher": "staff2026"}
+
+
+def check_login(username: str, password: str) -> bool:
+    """True when the username and password match a library member (username is case-insensitive)."""
+    if not username or not password:
+        return False
+    return MEMBERS.get(username.strip().lower()) == password
 
 
 def calculate_fine(days_late: int, member_type: str = "student") -> int:

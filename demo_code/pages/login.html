@@ -3,6 +3,7 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Login | Greenfield Library</title></head>
 <body style="font-family:sans-serif;max-width:420px;margin:auto;padding:20px">
+<nav><a href="/demo/">Home</a></nav>
 <h1>Member login</h1>
 <form id="login">
   <label for="user">Username</label><br><input id="user" name="user"><br><br>
@@ -11,11 +12,14 @@
 </form>
 <p id="message" role="status"></p>
 <script>
-document.getElementById('login').addEventListener('submit', e => {
+// Calls the server: POST /demo/api/login -> check_login() in library.py
+document.getElementById('login').addEventListener('submit', async e => {
   e.preventDefault();
-  const ok = user.value === 'student' && pass.value === 'library123';
-  message.textContent = ok ? 'Welcome back, student!' : 'Wrong username or password';
-  message.className = ok ? 'ok' : 'error';
+  const r = await fetch('/demo/api/login', {method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({user: document.getElementById('user').value, pass: document.getElementById('pass').value})});
+  const d = await r.json();
+  const m = document.getElementById('message');
+  m.textContent = d.message; m.className = d.ok ? 'ok' : 'error';
 });
 </script>
 </body></html>

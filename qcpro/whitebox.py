@@ -22,7 +22,7 @@ import zipfile
 from datetime import datetime
 from pathlib import Path
 
-from . import db
+from . import apitest, db
 
 CODE = db.DATA / "code"
 CODE.mkdir(exist_ok=True)
@@ -39,6 +39,12 @@ CREATE TABLE IF NOT EXISTS codebases (
   files INTEGER, lines INTEGER, analysis TEXT
 );
 """)
+# linked code: analysed in place from a folder or file path (no copy), so "Re-analyse" picks up edits
+for col in ("source_path TEXT", "only_file TEXT", "analysed TEXT", "api TEXT"):
+    try:
+        db.x(f"ALTER TABLE codebases ADD COLUMN {col}")
+    except Exception:
+        pass
 
 
 def now():
@@ -46,7 +52,44 @@ def now():
 
 
 def src_dir(cid):
+    r = db.q("SELECT source_path, only_file FROM codebases WHERE id=?", (int(cid),), one=True)
+    if r and r["source_path"]:
+        return Path(r["source_path"])
     return CODE / str(int(cid)) / "src"
+
+
+def link(user, path, name=""):
+    """Analyse code where it is: a folder, or one .py/.js/.html file. Nothing is copied."""
+    raw = (path or "").strip().strip('"').strip("'")
+    if not raw:
+        raise ValueError("Enter the path of a project folder or a source file.")
+    p = Path(raw).expanduser()
+    if not p.is_absolute():
+        raise ValueError(r"Use a full path, e.g. C:\Users\you\projects\my_app")
+    if not p.exists():
+        raise ValueError(f"Nothing found at {p}")
+    if p.is_file() and p.suffix.lower() not in TEXT_EXT:
+        raise ValueError("Pick a folder, or a .py, .js or .html file.")
+    root, only = (p.parent, p.name) if p.is_file() else (p, None)
+    if any(part in SKIP_DIRS for part in root.parts[-2:]):
+        raise ValueError("That looks like a virtual-environment or build folder; point at the project folder instead.")
+    cid = db.x("INSERT INTO codebases (name, filename, uploaded_by, created, source_path, only_file) VALUES (?,?,?,?,?,?)",
+               ((name or p.name).strip()[:80], str(p), user["id"], now(), str(root.resolve()), only))
+    try:
+        analyse(cid)
+    except Exception:
+        delete(cid)
+        raise
+    return get(cid)
+
+
+def reanalyse(cid):
+    if not get(cid):
+        raise ValueError("Code not found.")
+    if not src_dir(cid).exists():
+        raise ValueError(f"The folder {src_dir(cid)} no longer exists.")
+    analyse(cid)
+    return get(cid)
 
 
 # ------------------------------------------------------------------ upload
@@ -108,19 +151,16 @@ def _unzip(data, dest):
         inner.rmdir()
 
 
+DEMO_DIR = Path(__file__).resolve().parent.parent / "demo_code"
+
+
 def demo(user):
-    """Zips the practice code that ships with Validex and uploads it."""
-    root = Path(__file__).resolve().parent.parent / "demo_code"
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w") as z:
-        for f in root.rglob("*"):
-            if f.is_file() and "__pycache__" not in f.parts:
-                z.write(f, f.relative_to(root))
-    return _store(user, "library_app.zip", buf.getvalue(), "Library app (practice code)")
+    """Links the practice web app's folder (demo_code/), the same app served at /demo."""
+    return link(user, str(DEMO_DIR), "Greenfield Library (practice app)")
 
 
 def listing():
-    rows = db.q("SELECT id, name, filename, uploaded_by, created, files, lines, analysis FROM codebases ORDER BY id DESC")
+    rows = db.q("SELECT id, name, filename, uploaded_by, created, files, lines, analysis, source_path, analysed FROM codebases ORDER BY id DESC")
     names = {u["id"]: u["name"] for u in db.q("SELECT id, name FROM users")}
     out = []
     for r in rows:
@@ -128,6 +168,8 @@ def listing():
         r["uploader"] = names.get(r["uploaded_by"])
         r["functions"] = len(a.get("functions", []))
         r["issues"] = len(a.get("issues", []))
+        r["routes"] = len(a.get("routes", []))
+        r["linked"] = bool(r["source_path"])
         out.append(r)
     return out
 
@@ -137,12 +179,15 @@ def get(cid):
     if not r:
         return None
     r["analysis"] = json.loads(r["analysis"] or "{}")
+    r["api"] = json.loads(r["api"] or "null")
+    r["linked"] = bool(r["source_path"])
     u = db.q("SELECT name FROM users WHERE id=?", (r["uploaded_by"],), one=True)
     r["uploader"] = u and u["name"]
     return r
 
 
 def delete(cid):
+    """Removes Validex's record. Linked folders are never touched; only Validex's own copy of uploads is deleted."""
     db.x("DELETE FROM codebases WHERE id=?", (cid,))
     shutil.rmtree(CODE / str(int(cid)), ignore_errors=True)
 
@@ -364,12 +409,27 @@ def _issue(rule, file, line, detail, sev, title, fix, snippet=""):
     return {"rule": rule, "file": file, "line": line, "detail": detail, "severity": sev, "title": title, "fix": fix, "snippet": snippet}
 
 
-def analyse(cid):
+def _source_files(cid):
+    """Files to analyse: skips virtual envs, node_modules, build output and hidden folders; honours a single linked file."""
     root = src_dir(cid)
-    functions, issues, files, total = [], [], [], 0
+    r = db.q("SELECT only_file FROM codebases WHERE id=?", (int(cid),), one=True)
+    if r and r["only_file"]:
+        return root, [root / r["only_file"]]
+    out = []
     for f in sorted(root.rglob("*")):
-        if not f.is_file() or f.suffix.lower() not in TEXT_EXT:
+        if any(p in SKIP_DIRS or p.startswith(".") for p in f.relative_to(root).parts[:-1]):
             continue
+        if f.is_file() and f.suffix.lower() in TEXT_EXT:
+            out.append(f)
+            if len(out) > MAX_FILES:
+                raise ValueError(f"Too many source files (over {MAX_FILES}). Point at a smaller folder, such as the app's own package.")
+    return root, out
+
+
+def analyse(cid):
+    root, paths = _source_files(cid)
+    functions, issues, files, total, routes, prefixes = [], [], [], 0, [], {}
+    for f in paths:
         rel = f.relative_to(root).as_posix()
         text = f.read_text(encoding="utf-8", errors="replace")
         n = text.count("\n") + 1
@@ -378,19 +438,23 @@ def analyse(cid):
         ext = f.suffix.lower()
         if ext == ".py":
             _py(rel, text, functions, issues)
+            apitest.find_routes(rel, text, routes, prefixes)
         elif ext in (".html", ".htm"):
             _text(rel, text, issues, HTML_PATTERNS)
         else:
             _text(rel, text, issues, JS_PATTERNS)
         files.append({"path": rel, "lines": n, "lang": ext.lstrip("."), "functions": len(functions) - before})
+    if not files:
+        raise ValueError("No .py, .js or .html files found there.")
+    routes = apitest.apply_prefixes(routes, prefixes)
     sev = ["critical", "serious", "moderate", "minor"]
     issues.sort(key=lambda i: (sev.index(i["severity"]), i["file"], i["line"]))
     cc = [fn["complexity"] for fn in functions]
-    analysis = {"files": files, "functions": functions, "issues": issues,
-                "summary": {"files": len(files), "lines": total, "functions": len(functions),
+    analysis = {"files": files, "functions": functions, "issues": issues, "routes": routes,
+                "summary": {"files": len(files), "lines": total, "functions": len(functions), "routes": len(routes),
                             "avg_complexity": round(sum(cc) / len(cc), 1) if cc else None, "max_complexity": max(cc) if cc else None,
                             "by_severity": {s: sum(1 for i in issues if i["severity"] == s) for s in sev}}}
-    db.x("UPDATE codebases SET files=?, lines=?, analysis=? WHERE id=?", (len(files), total, db.dumps(analysis), cid))
+    db.x("UPDATE codebases SET files=?, lines=?, analysis=?, analysed=? WHERE id=?", (len(files), total, db.dumps(analysis), now(), cid))
     return analysis
 
 

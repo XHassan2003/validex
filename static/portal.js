@@ -32,36 +32,47 @@ async function codeList() {
   const here = location.hash;
   CODES = await api("/api/code");
   if (location.hash !== here) return;
-  $("#main").innerHTML = `<div class="top"><div><h1>White-box testing</h1><div class="sub">Upload the project's source code. Validex finds every function, checks the code for problems, and lets you test any function with inputs and see which lines and branches ran.</div></div></div>
-    <div class="grid" style="grid-template-columns:1fr 360px;align-items:start">
-      <div class="grid">${CODES.map(c => `<a class="card codecard" href="#/code/${c.id}"><div><b>${esc(c.name)}</b><div class="muted mono" style="font-size:.78rem">${esc(c.filename)}</div></div>
-        <div class="cstats"><span><b>${c.files}</b>files</span><span><b>${c.lines}</b>lines</span><span><b>${c.functions}</b>functions</span><span class="${c.issues ? "bad" : ""}"><b>${c.issues}</b>code issues</span></div>
-        <div class="muted" style="font-size:.78rem">Uploaded by ${esc(c.uploader || "–")} · ${ago(c.created)}</div></a>`).join("") || `<div class="card empty">No code uploaded yet. Upload a .zip of a project, or try the practice code.</div>`}</div>
-      <form class="card" id="upf"><h2>Upload code</h2>
-        <label class="lbl" for="upn">Name</label><input id="upn" placeholder="e.g. Library app v2">
+  $("#main").innerHTML = `<div class="top"><div><h1>White-box testing</h1><div class="sub">Point Validex at a project's source code. It finds every function and route, checks the code for problems, tests functions with inputs (with line and branch coverage), and tests the routes on the running site.</div></div></div>
+    <div class="grid" style="grid-template-columns:1fr 380px;align-items:start">
+      <div class="grid" style="align-content:start">${CODES.map(c => `<a class="card codecard" href="#/code/${c.id}"><div><b>${esc(c.name)}</b><div class="muted mono" style="font-size:.78rem;word-break:break-all">${esc(c.filename)}</div></div>
+        <div class="cstats"><span><b>${c.files}</b>files</span><span><b>${c.lines}</b>lines</span><span><b>${c.functions}</b>functions</span><span><b>${c.routes}</b>routes</span><span class="${c.issues ? "bad" : ""}"><b>${c.issues}</b>code issues</span></div>
+        <div class="muted" style="font-size:.78rem">${c.linked ? "Linked folder" : "Uploaded copy"} · added by ${esc(c.uploader || "–")} ${ago(c.created)}${c.analysed ? ` · analysed ${ago(c.analysed)}` : ""}</div></a>`).join("") || `<div class="card empty">No code yet. Link a project folder, upload a .zip, or use the practice app.</div>`}</div>
+      <div class="grid" style="align-content:start">
+      <form class="card" id="lnf"><h2>Link a folder or file</h2>
+        <p class="muted" style="font-size:.84rem;margin:-6px 0 4px">Validex reads the code where it is. Click <b>Re-analyse</b> after you change it.</p>
+        <label class="lbl" for="lnp">Path on this computer</label><input id="lnp" class="mono" placeholder="C:\\Users\\you\\projects\\my_app">
+        <label class="lbl" for="lnn">Name <span class="muted" style="font-weight:500">optional</span></label><input id="lnn" placeholder="e.g. Library app">
+        <button class="btn primary" style="margin-top:16px;width:100%;justify-content:center">Link and analyse</button>
+        <button type="button" class="btn" id="updemo" style="margin-top:8px;width:100%;justify-content:center">Use the practice app (served at /demo)</button>
+        <p class="err" id="lnerr" role="alert"></p></form>
+      <form class="card" id="upf"><h2>…or upload a copy</h2>
         <label class="lbl" for="upfile">File <span class="muted" style="font-weight:500">.zip of the project, or one .py / .js / .html file</span></label><input type="file" id="upfile" accept=".zip,.py,.js,.html,.htm,.ts">
-        <button class="btn primary" style="margin-top:14px;width:100%;justify-content:center">Upload and analyse</button>
-        <button type="button" class="btn" id="updemo" style="margin-top:8px;width:100%;justify-content:center">Use the practice code</button>
+        <label class="lbl" for="upn">Name</label><input id="upn" placeholder="e.g. Library app v2">
+        <button class="btn" style="margin-top:16px;width:100%;justify-content:center">Upload and analyse</button>
         <p class="err" id="uperr" role="alert"></p>
-        <p class="muted" style="font-size:.78rem">Python functions can be run and measured. JavaScript and HTML get pattern checks. Uploaded code runs in a separate process with a time limit, so only upload code you trust.</p></form></div>`;
-  const send = async fd => { $("#uperr").textContent = "Analysing…"; try { const c = await api("/api/code", {method: "POST", body: fd}); location.hash = `#/code/${c.id}`; } catch (e) { $("#uperr").textContent = e.message; } };
+        <p class="muted" style="font-size:.78rem">Python functions can be run and measured; JavaScript and HTML get pattern checks. Code runs in a separate process with a time limit, so only test code you trust.</p></form></div></div>`;
+  const send = async (fd, err) => { $(err).textContent = "Analysing…"; try { const c = await api("/api/code", {method: "POST", body: fd}); location.hash = `#/code/${c.id}`; } catch (e) { $(err).textContent = e.message; } };
   $("#upf").onsubmit = e => { e.preventDefault(); const f = $("#upfile").files[0]; if (!f) { $("#uperr").textContent = "Choose a file first."; return; }
-    const fd = new FormData(); fd.append("file", f); fd.append("name", $("#upn").value); send(fd); };
-  $("#updemo").onclick = () => { const fd = new FormData(); fd.append("demo", "1"); send(fd); };
+    const fd = new FormData(); fd.append("file", f); fd.append("name", $("#upn").value); send(fd, "#uperr"); };
+  $("#lnf").onsubmit = e => { e.preventDefault(); const fd = new FormData(); fd.append("path", $("#lnp").value); fd.append("name", $("#lnn").value); send(fd, "#lnerr"); };
+  $("#updemo").onclick = () => { const fd = new FormData(); fd.append("demo", "1"); send(fd, "#lnerr"); };
 }
 
 async function codeView(id, tab = "functions") {
   gnav("code");
   let c; try { c = await api("/api/code/" + id); } catch { $("#main").innerHTML = `<div class="card empty">That code upload doesn't exist.</div>`; return; }
   const a = c.analysis, s = a.summary;
-  const tabs = [["functions", `Functions (${a.functions.length})`], ["issues", `Code issues (${a.issues.length})`], ["files", `Files (${a.files.length})`]];
+  const tabs = [["functions", `Functions (${a.functions.length})`], ["routes", `Routes & API tests (${(a.routes || []).length})`], ["issues", `Code issues (${a.issues.length})`], ["files", `Files (${a.files.length})`]];
   $("#main").innerHTML = `<div class="top"><div><div class="sub" style="margin:0 0 4px"><a href="#/code">White box</a> / ${esc(c.name)}</div><h1>${esc(c.name)}</h1>
-      <div class="sub"><span class="mono">${esc(c.filename)}</span><span>· uploaded by ${esc(c.uploader || "–")} ${ago(c.created)}</span></div></div>
-      <div class="actions"><a class="btn" href="#/tests" onclick="tcFilter.type='whitebox'">Test cases</a>${isQA() ? `<button class="btn" id="cdel" style="color:var(--fail)">Delete</button>` : ""}</div></div>
+      <div class="sub"><span class="mono" style="word-break:break-all">${esc(c.filename)}</span><span>· ${c.linked ? "linked" : "uploaded"} by ${esc(c.uploader || "–")} ${ago(c.created)}</span>${c.analysed ? `<span>· analysed ${ago(c.analysed)}</span>` : ""}</div></div>
+      <div class="actions">${c.linked ? `<button class="btn primary" id="crean">Re-analyse</button>` : ""}<a class="btn" href="#/tests" onclick="tcFilter.type='whitebox'">Test cases</a>${isQA() ? `<button class="btn" id="cdel" style="color:var(--fail)" title="${c.linked ? "Removes it from Validex only; your files are not touched" : "Deletes the uploaded copy"}">Remove</button>` : ""}</div></div>
+    <p class="err" id="cerr" role="alert" style="margin-top:-10px"></p>
     <div class="grid k6" style="margin-bottom:16px">${[["Files", s.files], ["Lines", s.lines], ["Functions", s.functions], ["Avg. complexity", s.avg_complexity ?? "–"],
       ["Max complexity", s.max_complexity ?? "–"], ["Code issues", a.issues.length, a.issues.length ? "fail" : "pass"]].map(([l, v, k]) => `<div class="kpi ${k || ""}"><b>${v}</b><span>${l}</span></div>`).join("")}</div>
     <div class="filters" role="tablist">${tabs.map(([k, l]) => `<a class="fchip" role="tab" href="#/code/${c.id}/${k}" aria-pressed="${k === tab}">${l}</a>`).join("")}</div><div id="ctab"></div>`;
-  if ($("#cdel")) $("#cdel").onclick = async () => { if (!confirm("Delete this code upload? Its white-box test cases will stop working.")) return; await api("/api/code/" + c.id, {method: "DELETE"}); location.hash = "#/code"; };
+  if ($("#cdel")) $("#cdel").onclick = async () => { if (!confirm(c.linked ? "Remove this from Validex? Your folder and files are not touched." : "Delete this uploaded copy? Its white-box test cases will stop working.")) return; await api("/api/code/" + c.id, {method: "DELETE"}); location.hash = "#/code"; };
+  if ($("#crean")) $("#crean").onclick = async () => { $("#crean").disabled = true; $("#crean").textContent = "Analysing…";
+    try { await api(`/api/code/${c.id}/reanalyse`, {method: "POST"}); codeView(c.id, tab); } catch (e) { $("#cerr").textContent = e.message; $("#crean").disabled = false; $("#crean").textContent = "Re-analyse"; } };
   const box = $("#ctab");
   if (tab === "functions") {
     box.innerHTML = `<div class="tablewrap"><table class="pt"><thead><tr><th>Function</th><th>File</th><th>Parameters</th><th title="Cyclomatic complexity = number of independent paths = minimum test cases for basis path testing">Complexity</th><th>Branches</th><th></th></tr></thead><tbody>
@@ -69,6 +80,8 @@ async function codeView(id, tab = "functions") {
         <td class="mono muted" style="font-size:.78rem">${esc(f.file)}:${f.line}</td><td class="mono" style="font-size:.78rem;white-space:normal;max-width:260px">${esc(f.params.map(p => p.name + (p.type ? ": " + p.type : "") + (p.default != null ? " = " + p.default : "")).join(", "))}</td>
         <td><span class="cx ${f.complexity > 10 ? "bad" : f.complexity > 5 ? "mid" : ""}">${f.complexity}</span></td><td>${f.branches}</td>
         <td>${f.testable ? `<span class="btn" style="padding:4px 10px">Test it →</span>` : `<span class="muted" style="font-size:.76rem">${f.method ? "method: use Code mode" : "async"}</span>`}</td></tr>`).join("") || `<tr><td colspan="6" class="empty">No Python functions found.</td></tr>`}</tbody></table></div>`;
+  } else if (tab === "routes") {
+    routesTab(c, box);
   } else if (tab === "issues") {
     const by = {}; a.issues.forEach(i => (by[i.rule] = by[i.rule] || []).push(i));
     box.innerHTML = Object.values(by).map(list => { const i0 = list[0]; return `<div class="card" style="margin-bottom:12px"><h2><span><span class="pill ${i0.severity}">${i0.severity}</span> ${esc(i0.title)}</span><small>${list.length}×</small></h2>
@@ -336,4 +349,54 @@ async function testView(id) {
     steps: t.type === "whitebox" ? `Call ${(t.function || "").replace(":", ".")}(${t.inputs})` : t.type === "blackbox" ? t.steps.map((s, i) => `${i + 1}. ${s.action} ${s.target} ${s.value}`.trim()).join("\n") : "Run the pytest code in the test case",
     expected: t.expected || (t.type === "blackbox" ? "All steps pass" : "Tests pass"), actual: run.actual || det.detail || "",
     selector: t.type === "whitebox" ? (t.function || "") : "", images: [], scan_id: ""});
+}
+
+// ------------------------------------------------------------------ routes found in the code + API tests on the running site + route coverage
+const API_RES = {pass: ["Pass", "var(--pass)"], warn: ["Warning", "var(--warn)"], fail: ["Fail", "var(--fail)"], error: ["No answer", "var(--minor)"], skip: ["Skipped", "var(--minor)"]};
+const apiPill = r => `<span class="spill" style="background:${(API_RES[r] || API_RES.skip)[1]}">${(API_RES[r] || API_RES.skip)[0]}</span>`;
+async function routesTab(c, box) {
+  const routes = c.analysis.routes || [];
+  if (!routes.length) { box.innerHTML = `<div class="card empty">No web routes found. Validex looks for Flask (@app.route, @bp.get…), FastAPI (@app.get…) and Django (urls.py path()) routes.</div>`; return; }
+  const isDemo = /demo_code$/i.test(c.source_path || "");
+  const base = (c.api && c.api.base_url) || (isDemo ? location.origin : "http://localhost:5000");
+  const cov = await api(`/api/code/${c.id}/coverage`);
+  const draw = (cov) => {
+    const api_ = c.api, sm = cov.summary;
+    const byRoute = {}; ((api_ && api_.results) || []).forEach(r => (byRoute[r.route] = byRoute[r.route] || []).push(r));
+    box.innerHTML = `<div class="grid" style="grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);align-items:start;margin-bottom:20px">
+              <div class="card"><h2>Route coverage</h2>
+          <div class="covgrid" style="grid-template-columns:1fr"><div><b>${sm.pct ?? "–"}%</b><span>of ${sm.routes} routes reached by black-box testing</span>
+            <div class="track" style="height:8px"><i style="width:${sm.pct || 0}%;background:var(--pass)"></i></div>
+            <small>${sm.by_scan} by the website scan · ${sm.by_api} by the API tests</small></div></div>
+          <label class="lbl" for="covscan">Website scan to compare</label>
+          <select id="covscan">${cov.scans.length ? cov.scans.map(s => `<option value="${esc(s.id)}" ${cov.scan && s.id === cov.scan.id ? "selected" : ""}>${esc(s.url)} · ${esc(s.started.slice(5, 16))}</option>`).join("") : `<option>No finished website scans yet</option>`}</select>
+          ${!cov.scans.length ? `<p class="muted" style="font-size:.8rem">Run a website scan (Black box) of the same app to see which routes the crawler reaches.</p>` : ""}</div>
+        <div class="card" style="padding:12px 14px"><h2 style="margin-bottom:8px">Routes in the code <small>Scan · API</small></h2>
+          <ul class="routel" style="columns:1">${cov.routes.map(r => `<li><span class="rm m-${r.method.toLowerCase()}">${esc(r.method)}</span><span class="mono rp" title="${esc(r.function)}() · ${esc(r.file)}:${r.line}">${esc(r.path)}</span>
+            <span class="rc" title="Reached by the website scan">${r.by_scan ? "✓" : "<i>–</i>"}</span><span class="rc" title="Reached by the API tests">${r.by_api ? "✓" : "<i>–</i>"}</span></li>`).join("")}</ul>
+          <p class="muted" style="font-size:.74rem;margin:8px 0 0">Columns: reached by the website scan · called by the API tests</p></div></div>
+      <div class="grid">
+        <div class="card"><h2>API tests on the running site <small>${api_ ? `last run ${ago(api_.ran)} on ${esc(api_.base_url)}` : "not run yet"}</small></h2>
+          <p class="muted" style="margin:-6px 0 12px;font-size:.88rem">Each route found in the code is called on the live app: a normal request, numbers replaced with text, missing parameters, unknown ids, empty and malformed bodies. Server errors (5xx) fail; accepting bad input is a warning. Routes that change data (PUT, PATCH, DELETE) are not called.</p>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><input id="apibase" class="mono" style="flex:1;min-width:260px" value="${esc(base)}" aria-label="Address the app is running at">
+            <button class="btn primary" id="apirun">Run API tests</button></div>
+          ${isDemo ? `<p class="muted" style="font-size:.8rem;margin:8px 0 0">The practice app runs inside Validex, so its address is this server (${esc(location.origin)}).</p>` : ""}
+          <p class="err" id="apierr" role="alert"></p>
+          ${api_ ? `<div class="sumline" style="margin-bottom:12px">${Object.entries(api_.summary).filter(([, n]) => n).map(([k, n]) => `${apiPill(k)} <b>${n}</b>`).join(" ")}</div>
+            <div class="tablewrap" style="box-shadow:none"><table class="pt"><thead><tr><th>Route</th><th>Check</th><th>Status</th><th>Time</th><th>Result</th><th></th></tr></thead><tbody>
+            ${Object.entries(byRoute).map(([route, rows]) => rows.map((r, i) => `<tr style="cursor:default">${i === 0 ? `<td rowspan="${rows.length}" class="mono" style="vertical-align:top;white-space:normal;font-size:.82rem"><b>${esc(route)}</b><div class="muted" style="font-size:.74rem">${esc(r.function)}() · ${esc(r.file)}:${r.line}</div></td>` : ""}
+              <td style="white-space:normal;font-size:.86rem">${esc(r.check)}<div class="muted mono" style="font-size:.72rem;word-break:break-all">${esc(r.method)} ${esc(r.url.replace(api_.base_url, ""))}</div></td>
+              <td class="mono">${r.status ?? "–"}</td><td class="mono">${r.ms != null ? r.ms + " ms" : "–"}</td>
+              <td style="white-space:normal;min-width:180px">${apiPill(r.result)}<div class="muted" style="font-size:.76rem;margin-top:3px">${esc(r.detail)}</div></td>
+              <td>${r.result === "fail" && isQA() ? `<button class="btn" style="padding:5px 10px;font-size:.78rem" data-bug='${esc(JSON.stringify({title: `${r.route} crashes: ${r.check}`, severity: "serious",
+                page_url: r.url, description: `API test of ${r.route} (${r.function}() in ${r.file}:${r.line}) got HTTP ${r.status}.\n\n${r.detail}`,
+                steps: `${r.method} ${r.url}`, expected: r.expect === "4xx" ? "A 400-range error reply" : "A normal reply (no server error)", actual: `HTTP ${r.status}`, selector: `${r.file}:${r.line}`}))}'>Report bug</button>` : ""}</td></tr>`).join("")).join("")}</tbody></table></div>` : ""}
+        </div></div>`;
+    $("#apirun").onclick = async () => { $("#apierr").textContent = ""; $("#apirun").disabled = true; $("#apirun").textContent = "Testing…";
+      try { c.api = await jpost(`/api/code/${c.id}/api-test`, {base_url: $("#apibase").value}); draw(await api(`/api/code/${c.id}/coverage` + (cov.scan ? "?scan=" + cov.scan.id : ""))); }
+      catch (e) { $("#apierr").textContent = e.message; $("#apirun").disabled = false; $("#apirun").textContent = "Run API tests"; } };
+    $("#covscan").onchange = async e => draw(await api(`/api/code/${c.id}/coverage?scan=${encodeURIComponent(e.target.value)}`));
+    box.querySelectorAll("[data-bug]").forEach(b => b.onclick = () => bugForm(JSON.parse(b.dataset.bug)));
+  };
+  draw(cov);
 }

@@ -9,10 +9,5 @@
 <ul id="results"></ul>
 <h2>Newsletter</h2>
 <form id="news" action="/demo/subscribe" method="post"><label for="em">Email</label> <input id="em" name="email" type="email"> <button>Subscribe</button></form>
-<script>
-const books=["The Silent Sea","Numbers Everywhere","A Short History of Karachi"];
-document.getElementById('search').addEventListener('submit',e=>{e.preventDefault();
- const q=document.getElementById('q').value.toLowerCase();
- document.getElementById('results').innerHTML=books.filter(b=>b.toLowerCase().includes(q)).map(b=>`<li>${b}</li>`).join('')||'<li>No books found</li>';});
-</script>
+<script src="/demo/static/main.js"></script>
 </body></html>
