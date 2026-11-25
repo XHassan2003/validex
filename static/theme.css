@@ -147,3 +147,34 @@ dialog.bugdlg::backdrop{background:rgba(11,18,32,.55)}
 .routel .rc{text-align:center}.routel .rc i{color:var(--muted);font-style:normal}
 .rm{font-size:.66rem;font-weight:800;text-align:center;padding:2px 0;border-radius:5px;background:var(--sunk);color:var(--muted)}
 .rm.m-get{background:var(--accent-soft);color:var(--accent)}.rm.m-post{background:#FDF0E4;color:#A4581D}
+
+/* ---------- Start testing wizard ---------- */
+.sr{position:absolute;left:-9999px}
+.wz .wzstep{margin-top:26px}
+.wz .wzstep h2{display:flex;align-items:center;gap:10px;font-size:1.05rem;margin:0 0 12px}
+.wz .wzn{width:26px;height:26px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-size:.82rem;font-weight:800;flex:none}
+.wzpick{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.wzpick label{position:relative;display:flex;flex-direction:column;gap:4px;padding:16px 18px;background:var(--surface);border:2px solid var(--line);border-radius:var(--r);cursor:pointer}
+.wzpick label b{font-size:1.05rem}
+.wzpick label span{color:var(--muted);font-size:.88rem}
+.wzpick label small{color:var(--warn);font-size:.78rem;font-weight:600}
+.wzpick input{position:absolute;opacity:0}
+.wzpick label:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.wzpick label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+.wzpick label.off{opacity:.55;cursor:not-allowed}
+.wz .wzseg{display:flex;width:100%}
+.wz .wzseg label{flex:1}
+.wz input.mono,.wz input[type=file],.wz textarea{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit}
+.wz textarea{font-family:var(--mono,monospace);font-size:.86rem;resize:vertical}
+.wz [data-src],.wz #wspec{margin-top:12px}
+.wz .wzgo{margin-top:24px;padding:12px 22px;font-size:1rem}
+@media (max-width:640px){.wzpick{grid-template-columns:1fr}}
+
+/* ---------- Result tabs (Summary · Issues · Details) ---------- */
+.rtabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:4px 0 16px;overflow-x:auto}
+.rtabs a{display:flex;align-items:center;gap:7px;padding:10px 16px;margin-bottom:-1px;border-bottom:2px solid transparent;color:var(--muted);font-weight:700;text-decoration:none;white-space:nowrap}
+.rtabs a:hover{color:var(--ink)}
+.rtabs a[aria-current=page]{color:var(--ink);border-bottom-color:var(--accent)}
+.rtabs .n{font-size:.72rem;font-weight:700;padding:1px 7px;border-radius:999px;background:var(--sunk);color:var(--muted)}
+.rtabs a[aria-current=page] .n{background:var(--accent-soft);color:var(--accent)}
+a.fchip{text-decoration:none;color:var(--ink)}

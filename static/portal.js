@@ -62,14 +62,19 @@ async function codeView(id, tab = "functions") {
   gnav("code");
   let c; try { c = await api("/api/code/" + id); } catch { $("#main").innerHTML = `<div class="card empty">That code upload doesn't exist.</div>`; return; }
   const a = c.analysis, s = a.summary;
-  const tabs = [["functions", `Functions (${a.functions.length})`], ["routes", `Routes & API tests (${(a.routes || []).length})`], ["issues", `Code issues (${a.issues.length})`], ["files", `Files (${a.files.length})`]];
+  // Same three tabs as a website scan: Summary (functions to test), Issues, Details (routes and files).
+  const top = tab === "issues" ? "issues" : tab === "routes" || tab === "files" ? "details" : "functions";
+  const tabs = [["functions", "Summary", null, "functions"], ["issues", "Issues", a.issues.length, "issues"], ["routes", "Details", null, "details"]];
+  const subs = [["routes", `Routes & API tests (${(a.routes || []).length})`], ["files", `Files (${a.files.length})`]];
   $("#main").innerHTML = `<div class="top"><div><div class="sub" style="margin:0 0 4px"><a href="#/code">White box</a> / ${esc(c.name)}</div><h1>${esc(c.name)}</h1>
       <div class="sub"><span class="mono" style="word-break:break-all">${esc(c.filename)}</span><span>· ${c.linked ? "linked" : "uploaded"} by ${esc(c.uploader || "–")} ${ago(c.created)}</span>${c.analysed ? `<span>· analysed ${ago(c.analysed)}</span>` : ""}</div></div>
       <div class="actions">${c.linked ? `<button class="btn primary" id="crean">Re-analyse</button>` : ""}<a class="btn" href="#/tests" onclick="tcFilter.type='whitebox'">Test cases</a>${isQA() ? `<button class="btn" id="cdel" style="color:var(--fail)" title="${c.linked ? "Removes it from Validex only; your files are not touched" : "Deletes the uploaded copy"}">Remove</button>` : ""}</div></div>
     <p class="err" id="cerr" role="alert" style="margin-top:-10px"></p>
     <div class="grid k6" style="margin-bottom:16px">${[["Files", s.files], ["Lines", s.lines], ["Functions", s.functions], ["Avg. complexity", s.avg_complexity ?? "–"],
       ["Max complexity", s.max_complexity ?? "–"], ["Code issues", a.issues.length, a.issues.length ? "fail" : "pass"]].map(([l, v, k]) => `<div class="kpi ${k || ""}"><b>${v}</b><span>${l}</span></div>`).join("")}</div>
-    <div class="filters" role="tablist">${tabs.map(([k, l]) => `<a class="fchip" role="tab" href="#/code/${c.id}/${k}" aria-pressed="${k === tab}">${l}</a>`).join("")}</div><div id="ctab"></div>`;
+    <nav class="rtabs" aria-label="Results">${tabs.map(([k, l, n, t]) => `<a href="#/code/${c.id}/${k}" ${t === top ? 'aria-current="page"' : ""}>${l}${n != null ? `<span class="n">${n}</span>` : ""}</a>`).join("")}</nav>
+    ${top === "details" ? `<div class="filters">${subs.map(([k, l]) => `<a class="fchip" href="#/code/${c.id}/${k}" aria-pressed="${k === tab}">${l}</a>`).join("")}</div>`
+      : top === "functions" ? `<p class="muted" style="margin:-4px 0 10px;font-size:.88rem">Pick a function to test it with your own inputs and see which lines and branches ran.</p>` : ""}<div id="ctab"></div>`;
   if ($("#cdel")) $("#cdel").onclick = async () => { if (!confirm(c.linked ? "Remove this from Validex? Your folder and files are not touched." : "Delete this uploaded copy? Its white-box test cases will stop working.")) return; await api("/api/code/" + c.id, {method: "DELETE"}); location.hash = "#/code"; };
   if ($("#crean")) $("#crean").onclick = async () => { $("#crean").disabled = true; $("#crean").textContent = "Analysing…";
     try { await api(`/api/code/${c.id}/reanalyse`, {method: "POST"}); codeView(c.id, tab); } catch (e) { $("#cerr").textContent = e.message; $("#crean").disabled = false; $("#crean").textContent = "Re-analyse"; } };

@@ -14,7 +14,6 @@ async function loadMe() {
   $("#me").innerHTML = `<span class="av">${esc((USER.name || "?").replace(/[^\p{L}\s]/gu, "").split(/\s+/).filter(Boolean).map(w => w[0]).slice(0, 2).join("").toUpperCase() || "?")}</span>
     <span class="who"><b>${esc(USER.name)}</b><small>${esc(ROLES[USER.role])}</small></span><button class="lo" id="logout" title="Log out">Log out</button>`;
   $("#logout").onclick = async () => { await api("/api/auth/logout", {method: "POST"}); location.href = "/login"; };
-  $("#newscan").hidden = !isQA();
   return d;
 }
 function themeSwitch() {
@@ -30,7 +29,7 @@ themeSwitch();
 async function loadTeam() { TEAM = await api("/api/users"); return TEAM; }
 
 function gnav(active) {
-  const items = [["home", "Dashboard"], ["tests", "Test cases"], ["code", "White box (code)"], ["bugs", "Bugs"], ...(isAdmin() ? [["users", "User management"]] : [])];
+  const items = [["home", "Home"], ["tests", "Test cases"], ["code", "Code (white box)"], ["bugs", "Bugs"], ...(isAdmin() ? [["users", "User management"]] : [])];
   $("#gnav").innerHTML = items.map(([k, l]) => `<a href="#/${k}" ${active === k ? 'aria-current="page"' : ""}>${l}${k === "bugs" && USER._open ? `<span class="n">${USER._open}</span>` : ""}</a>`).join("");
 }
 
@@ -57,12 +56,12 @@ async function home() {
   const maxP = Math.max(1, ...st.people.map(p => p.open + p.fixed + p.closed));
   const sevMax = Math.max(1, ...Object.values(st.by_severity));
   $("#main").innerHTML = `<div class="top"><div><h1>${hi}, ${esc(USER.name.split(" ")[0])}</h1><div class="sub">${esc(ROLES[USER.role])} dashboard</div></div>
-    <div class="actions">${isQA() ? `<a class="btn" href="#/new">Black box: scan a website</a><a class="btn" href="#/code">White box: upload code</a><a class="btn" href="#/tests">Test cases</a><button class="btn primary" onclick="bugForm({})">Report a bug</button>` : `<a class="btn primary" href="#/bugs" onclick="bugFilter.mine = true">My bugs</a>`}</div></div>
+    <div class="actions">${isQA() ? `<button class="btn" onclick="bugForm({})">Report a bug</button><a class="btn primary" href="#/start">Start testing</a>` : `<a class="btn" href="#/bugs" onclick="bugFilter.mine = true">My bugs</a><a class="btn primary" href="#/start">Start testing</a>`}</div></div>
     <div class="grid" style="grid-template-columns:repeat(${kpis.length},1fr);margin-bottom:16px">${kpis.map(([l, v, c]) => `<div class="kpi ${c}"><b>${v ?? 0}</b><span>${l}</span></div>`).join("")}</div>
     <div class="grid g4" style="margin-bottom:16px">${[["tests", "Test cases", tcs.total, `${tcs.by_status.pass} passed · ${tcs.by_status.fail} failed · ${tcs.by_status.not_run} not run`],
         ["tests", "Test pass rate", tcs.pass_rate == null ? "–" : tcs.pass_rate + "%", `${tcs.runs_week} runs this week`],
         ["code", "Code uploads (white box)", codes.length, `${codes.reduce((n, c) => n + c.functions, 0)} functions · ${codes.reduce((n, c) => n + c.issues, 0)} code issues`],
-        ["new", "Website scans (black box)", scans.length, scans[0] ? `latest score ${(scans[0].scores || {}).overall ?? "–"}` : "none yet"]]
+        ["start", "Website scans (black box)", scans.length, scans[0] ? `latest score ${(scans[0].scores || {}).overall ?? "–"}` : "none yet"]]
       .map(([h, l, v, sub]) => `<a class="kpi linkkpi" href="#/${h}"><b>${v}</b><span>${l}</span><small>${sub}</small></a>`).join("")}</div>
     <div class="grid g3">
       <div class="card" style="display:flex;flex-direction:column;align-items:center"><h2 style="align-self:stretch">Bugs by status <small>${total} total</small></h2>
@@ -78,7 +77,7 @@ async function home() {
     </div>
     <div class="grid g2" style="margin-top:16px">
       <div class="card"><h2>${todo.title} <a href="#/bugs" style="font-size:.8rem">All bugs</a></h2>${bugRows(list.slice(0, 8)) || `<p class="empty">${todo.empty}</p>`}</div>
-      <div class="card"><h2>Recent scans ${isQA() ? `<a href="#/new" style="font-size:.8rem">New scan</a>` : ""}</h2><ul class="toplist">${scans.slice(0, 6).map(s => `<li style="cursor:pointer" onclick="location.hash='#/scan/${s.id}'">
+      <div class="card"><h2>Recent scans ${isQA() ? `<a href="#/start" style="font-size:.8rem">Start testing</a>` : ""}</h2><ul class="toplist">${scans.slice(0, 6).map(s => `<li style="cursor:pointer" onclick="location.hash='#/scan/${s.id}'">
         <span class="score ${cls((s.scores || {}).overall)}" style="min-width:34px;font-size:1.1rem">${(s.scores || {}).overall ?? "–"}</span><span class="mono" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(s.url)}</span>
         <span class="muted" style="font-size:.78rem">${esc(s.started.slice(5, 16))}</span></li>`).join("") || `<li class="empty">No scans yet.</li>`}</ul></div></div>`;
 }

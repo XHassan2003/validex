@@ -3,7 +3,11 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 const SEV = ["critical", "serious", "moderate", "minor"];
 const MODE = {ui: "UI testing", functional: "Functional testing", both: "UI + Functional"};
-const TABS = [["overview", "Overview"], ["requirements", "Requirements"], ["issues", "Issues"], ["pages", "Pages"], ["sitemap", "Site map"], ["compare", "Compare"], ["export", "Report & tests"]];
+// Every scan result has three tabs. Details holds the rest as sub-sections.
+const TABS = [["summary", "Summary"], ["issues", "Issues"], ["details", "Details"]];
+const DETAILS = [["pages", "Pages"], ["sitemap", "Site map"], ["compare", "Compare"], ["scores", "Scores"], ["settings", "Settings"]];
+const OLD_TAB = {overview: "summary", requirements: "summary", export: "summary", pages: "details/pages", sitemap: "details/sitemap", compare: "details/compare"};
+let TAB = "summary", SUB = "";
 const RSTAT = {met: ["Met", "var(--pass)"], not_met: ["Not met", "var(--fail)"], not_tested: ["Not tested", "var(--warn)"], not_understood: ["Not understood", "var(--minor)"], applied: ["Applied", "var(--accent)"]};
 let REQS = [], RULES = null, reqTimer = null;
 let META = {categories: {}}, S = null, timer = null, cache = {}, issueFilter = {cat: "all", sev: "all", q: ""}, sortBy = {key: "score", dir: 1};
@@ -27,34 +31,38 @@ async function route() {
   closeDrawer();
   const [, a, id, tab] = location.hash.split("/");
   if (!a) { location.hash = "#/home"; return; }
-  if (["home", "bugs", "bug", "users", "code", "tests", "test"].includes(a) || (a === "new" && !isQA())) {
-    S = null; nav(); recent();
+  if (["home", "start", "bugs", "bug", "users", "code", "tests", "test"].includes(a) || (a === "new" && !isQA())) {
+    S = null; recent();
     if (a === "code") return !id ? codeList() : tab === "fn" ? fnLab(id, decodeURIComponent(location.hash.split("/").slice(4).join("/"))) : codeView(id, tab || "functions");
+    if (a === "start") return startView();
     if (a === "tests") return testsView();
     if (a === "test") return testView(id);
     return a === "bugs" ? bugsView() : a === "bug" ? bugView(id) : a === "users" ? usersView() : home();
   }
-  if (a === "new") { S = null; nav(); gnav(""); recent(); return newScan(); }
+  if (a === "new") { S = null; gnav(""); recent(); return newScan(); }
   if (a === "scan" && id) {
     try { S = await api("/api/scans/" + id); } catch { location.hash = "#/home"; return; }
     gnav("");
     if (S.id !== cache.id) cache = {id: S.id};
-    nav(tab || (S.requirements ? "requirements" : "overview")); recent();
+    if (OLD_TAB[tab]) { location.replace(`#/scan/${S.id}/${OLD_TAB[tab]}`); return; }   // old links keep working
+    const sub = location.hash.split("/")[4];
+    TAB = TABS.some(([k]) => k === tab) ? tab : "summary";
+    SUB = TAB === "details" ? (DETAILS.some(([k]) => k === sub) ? sub : "pages") : "";
+    recent();
     if (S.status === "running") return live();
-    const view = {overview, requirements, issues, pages, sitemap, compare, export: exporter}[tab || (S.requirements ? "requirements" : "overview")] || overview;
-    return view();
+    if (TAB === "summary") return S.requirements ? requirements() : overview();
+    if (TAB === "issues") return issues();
+    return ({pages, sitemap, compare, scores: overview, settings: scanSettings}[SUB] || pages)();
   }
   location.hash = "#/home";
 }
 window.addEventListener("hashchange", route);
 
-function nav(active) {
-  $("#scannav").hidden = !S;
-  if (S) $("#scanh").textContent = S.host;
-  $("#nav").innerHTML = TABS.filter(([k]) => k !== "requirements" || (S && S.requirements)).map(([k, l]) => {
-    const n = S && S.summary ? {issues: S.summary.rules_failed, pages: S.summary.pages, requirements: S.requirements ? `${S.requirements.met}/${S.requirements.met + S.requirements.not_met}` : null}[k] : null;
-    return `<a href="${S ? `#/scan/${S.id}/${k}` : "#"}" ${active === k ? 'aria-current="page"' : ""} ${!S || S.status === "running" ? 'aria-disabled="true"' : ""}>${l}${n != null ? `<span class="n">${n}</span>` : ""}</a>`;
-  }).join("");
+// The three result tabs, plus the Details sub-sections when that tab is open.
+function tabbar() {
+  const n = {issues: S.summary ? S.summary.rules_failed : null};
+  return `<nav class="rtabs" aria-label="Results">${TABS.map(([k, l]) => `<a href="#/scan/${S.id}/${k}" ${TAB === k ? 'aria-current="page"' : ""}>${l}${n[k] != null ? `<span class="n">${n[k]}</span>` : ""}</a>`).join("")}</nav>
+    ${TAB === "details" ? `<div class="filters">${DETAILS.filter(([k]) => k !== "scores" || S.requirements).map(([k, l]) => `<a class="fchip" href="#/scan/${S.id}/details/${k}" aria-pressed="${SUB === k}">${l}</a>`).join("")}</div>` : ""}`;
 }
 
 async function recent() {
@@ -72,10 +80,13 @@ function header(extra = "") {
     <div class="sub"><span class="chip">${MODE[S.mode]}</span><span class="chip">${esc(S.depth)} scan</span>
     <span>${esc(S.started)}</span>${S.progress && S.progress.seconds != null ? `<span>· took ${S.progress.seconds}s</span>` : ""}
     ${S.status === "error" ? `<span class="chip" style="color:var(--fail)">Stopped early</span>` : ""}</div></div>
-    <div class="actions">${extra}<a class="btn" href="/api/scans/${S.id}/report.pdf">Download PDF</a>
+    <div class="actions">${extra}${S.status === "running" ? "" : `<a class="btn" href="/api/scans/${S.id}/report.pdf">Report (PDF)</a>
+      ${S.requirements ? `<a class="btn" href="/api/scans/${S.id}/requirements-report.pdf">Requirements (PDF)</a>` : ""}
+      <a class="btn" href="/api/scans/${S.id}/tests.py" title="A Pytest + Playwright file built from this scan">Test code</a>`}
     ${isQA() ? `<button class="btn primary" onclick="rescan()">Scan again</button>` : ""}</div></div>
     ${S.error ? `<div class="card" style="border-color:var(--fail);margin-bottom:14px"><b>The scan stopped:</b> ${esc(S.error)}</div>` : ""}
-    ${(S.progress?.notes || []).length ? `<div class="card" style="margin-bottom:14px">${S.progress.notes.map(esc).join("<br>")}</div>` : ""}`;
+    ${(S.progress?.notes || []).length ? `<div class="card" style="margin-bottom:14px">${S.progress.notes.map(esc).join("<br>")}</div>` : ""}
+    ${S.status === "running" ? "" : tabbar()}`;
 }
 
 async function rescan() {
@@ -89,7 +100,7 @@ function newScan() {
   const depth = META.presets || {};
   $("#main").innerHTML = `<form class="newscan" id="ns">
     <h1>Test a whole website</h1>
-    <p class="lead">Enter one address. QuickCheck Pro finds every page, opens each one in a real browser, runs ${META.rules || "60"}+ checks, and scores the site.</p>
+    <p class="lead">Enter one address. Validex finds every page, opens each one in a real browser, runs ${META.rules || "60"}+ checks, and scores the site.</p>
     <div class="urlbox"><label for="url" style="position:absolute;left:-9999px">Website address</label>
       <input id="url" type="url" placeholder="https://your-website.com" required autocomplete="url"><button class="btn primary">Start scan</button></div>
     <div style="margin-top:8px;font-size:.85rem"><button type="button" class="btn" style="padding:4px 10px" id="demo">Use the practice site</button></div>
@@ -227,7 +238,7 @@ async function overview() {
   const maxLoad = Math.max(3000, ...slow.map(p => p.load_ms));
   const worstPages = pages.filter(p => p.score != null).sort((a, b) => a.score - b.score).slice(0, 6);
   $("#main").innerHTML = `${header()}
-  ${S.requirements ? `<div class="card" style="margin-bottom:14px;border-left:4px solid var(--accent)"><b>Focused scan:</b> only the checks from ${S.requirements.total} requirement(s) were run, so scores cover those checks only. <a href="#/scan/${S.id}/requirements">See the requirements results</a></div>` : ""}
+  ${S.requirements ? `<div class="card" style="margin-bottom:14px;border-left:4px solid var(--accent)"><b>Focused scan:</b> only the checks from ${S.requirements.total} requirement(s) were run, so scores cover those checks only. <a href="#/scan/${S.id}/summary">See the requirements results</a></div>` : ""}
   <div class="kpis">
     <div class="kpi herok hero">${Charts.gauge(sc.overall, sc.grade, 120)}<div class="verdict"><b>${sc.overall >= 90 ? "In great shape" : sc.overall >= 75 ? "Good, with fixes to make" : sc.overall >= 60 ? "Needs work" : "Serious problems"}</b>
       ${worst ? `Weakest area: ${catLabel(worst[0])} (${worst[1]})` : ""}</div></div>
@@ -272,7 +283,7 @@ async function requirements() {
   const nice = t => ({"input[type=email], input[name*=user i], input[id*=user i], input[name*=email i], input[name*=login i], input[type=text]": "login field",
     "input[type=password]": "password field", "button[type=submit], input[type=submit], form button": "submit button",
     "input[type=search], input[name=q], input[name*=search i], input[id*=search i], input[id=q]": "search box"})[t] || (t || "").replace(/^text=/, "");
-  $("#main").innerHTML = `${header(`<a class="btn" href="/api/scans/${S.id}/requirements-report.pdf">Requirements PDF</a>`)}
+  $("#main").innerHTML = `${header()}
     <div class="grid" style="grid-template-columns:300px 1fr;margin-bottom:16px">
       <div class="card" style="display:flex;flex-direction:column;align-items:center"><h2 style="align-self:stretch">Requirements met</h2>
         ${Charts.donut([{label: "Met", value: sm.met, color: Charts.css("--pass")}, {label: "Not met", value: sm.not_met, color: Charts.css("--fail")},
@@ -447,22 +458,18 @@ async function compare() {
   $("#cmp").onchange = e => { cache.cmpWith = e.target.value; compare(); };
 }
 
-// ------------------------------------------------------------------ report & tests
-function exporter() {
-  const sm = S.summary || {};
+// ------------------------------------------------------------------ details: settings (downloads are buttons in the header)
+function scanSettings() {
+  const st = {...(S.settings || {})}; if (st.password) st.password = "••••••";
   $("#main").innerHTML = `${header()}<div class="grid g2">
-    <div class="card"><h2>Quality report</h2><p>A written report of what's lacking and where: summary, category scores, the 10 fixes that matter most with how to fix each, every issue with the pages and elements affected, and a page-by-page table.</p>
-      <div class="actions"><a class="btn primary" href="/api/scans/${S.id}/report.pdf">Download PDF</a><a class="btn" href="/api/scans/${S.id}/report" target="_blank" rel="noopener">Open in browser</a></div></div>
-    ${S.requirements ? `<div class="card"><h2>Requirements report</h2><p>Every requirement with its verdict, a traceability matrix, and the evidence: screenshots of failing pages and elements, metrics, and a screenshot after every scenario step.</p>
-      <div class="actions"><a class="btn primary" href="/api/scans/${S.id}/requirements-report.pdf">Download PDF</a><a class="btn" href="/api/scans/${S.id}/requirements-report" target="_blank" rel="noopener">Open in browser</a></div></div>` : ""}
-    <div class="card"><h2>Generated test code</h2><p>A ready-to-run <b>Pytest + Playwright</b> file built from this scan. It locks in what works today (${sm.pages_ok} pages load with the same title and heading, internal links work, forms keep their validation, pages stay free of JavaScript errors) so CI catches anything that breaks later. Problems found in this scan are included as expected failures that turn green once fixed.</p>
-      <div class="actions"><a class="btn primary" href="/api/scans/${S.id}/tests.py">Download test file</a></div>
-      <pre class="mono" style="background:var(--sunk);padding:10px;border-radius:8px;font-size:.78rem;overflow:auto;margin-top:12px">pip install pytest playwright
+    <div class="card"><h2>Scan settings</h2><p class="muted mono" style="font-size:.8rem;word-break:break-all">${esc(JSON.stringify(st))}</p>
+      ${isAdmin() ? `<button class="btn" onclick="delScan()" style="color:var(--fail)">Delete this scan</button>` : ""}</div>
+    <div class="card"><h2>Run the test code yourself</h2><p>The <b>Test code</b> button downloads a Pytest + Playwright file that locks in what works today. Run it after every change:</p>
+      <pre class="mono" style="background:var(--sunk);padding:10px;border-radius:8px;font-size:.78rem;overflow:auto">pip install pytest playwright
 python -m playwright install chromium
-pytest test_${esc(S.host.replace(/\W/g, "_"))}.py -v</pre></div>
-    <div class="card"><h2>Scan settings</h2><p class="muted mono" style="font-size:.8rem;word-break:break-all">${esc(JSON.stringify(S.settings))}</p>
-      ${isAdmin() ? `<button class="btn" onclick="delScan()" style="color:var(--fail)">Delete this scan</button>` : ""}</div></div>`;
+pytest test_${esc(S.host.replace(/\W/g, "_"))}.py -v</pre>
+      <p class="muted" style="font-size:.84rem">Want it in a browser instead of a PDF? <a href="/api/scans/${S.id}/report" target="_blank" rel="noopener">Open the report</a>${S.requirements ? ` · <a href="/api/scans/${S.id}/requirements-report" target="_blank" rel="noopener">Open the requirements report</a>` : ""}</p></div></div>`;
 }
-async function delScan() { if (!confirm("Delete this scan and its screenshots?")) return; await api("/api/scans/" + S.id, {method: "DELETE"}); location.hash = "#/new"; }
+async function delScan() { if (!confirm("Delete this scan and its screenshots?")) return; await api("/api/scans/" + S.id, {method: "DELETE"}); location.hash = "#/start"; }
 
 (async () => { await loadMe(); META = await api("/api/meta"); route(); })();

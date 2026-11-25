@@ -1,0 +1,147 @@
+// Validex: one "Start testing" wizard.
+// 1) Black box or white box  2) what to test  3) anything specific? (yes: only that, no: everything)  4) run.
+// Uses the existing APIs: POST /api/scans (black box) and POST /api/code (white box).
+const WZ_EXPLAIN = {
+  ui: "Looks and accessibility: alt text, contrast, layout on mobile, page speed, SEO and security headers.",
+  functional: "Does it work: links, forms (empty, wrong and right input), buttons, JavaScript errors and the 404 page.",
+  both: "Everything: how it looks and whether it works.",
+};
+
+function startView() {
+  gnav("start");
+  const canBlack = isQA();   // the server only lets testers and admins scan websites
+  const kind = canBlack && USER.role !== "dev" ? "black" : "white";
+  const depth = META.presets || {};
+  $("#main").innerHTML = `<form class="newscan wz" id="wz" novalidate>
+    <h1>Start testing</h1>
+    <p class="lead">Answer three questions and Validex does the rest.</p>
+
+    <section class="wzstep"><h2><span class="wzn">1</span>What do you want to test?</h2>
+      <div class="wzpick" role="radiogroup" aria-label="Kind of testing">
+        <label class="${canBlack ? "" : "off"}"><input type="radio" name="kind" value="black" ${kind === "black" ? "checked" : ""} ${canBlack ? "" : "disabled"}>
+          <b>Black box</b><span>Test a website from the outside, the way a user would. No code needed.</span>
+          ${canBlack ? "" : `<small>Only testers and admins can run website tests.</small>`}</label>
+        <label><input type="radio" name="kind" value="white" ${kind === "white" ? "checked" : ""}>
+          <b>White box</b><span>Test the code itself: functions, routes, coverage and code problems.</span></label>
+      </div></section>
+
+    <section class="wzstep" data-for="black"><h2><span class="wzn">2</span>Which website, and what kind of test?</h2>
+      <div class="urlbox"><label for="wurl" class="sr">Website address</label>
+        <input id="wurl" type="url" placeholder="https://your-website.com" autocomplete="url"></div>
+      <button type="button" class="link" id="wdemo" style="margin-top:8px">Use the practice site</button>
+      <div class="seg wzseg" role="radiogroup" aria-label="Kind of black-box test" style="margin-top:14px">
+        <label><input type="radio" name="mode" value="ui">UI</label>
+        <label><input type="radio" name="mode" value="functional">Functional</label>
+        <label><input type="radio" name="mode" value="both" checked>Both</label></div>
+      <div class="what" id="wwhat"></div></section>
+
+    <section class="wzstep" data-for="white" hidden><h2><span class="wzn">2</span>Where is the code?</h2>
+      <div class="seg wzseg" role="radiogroup" aria-label="Where the code is">
+        <label><input type="radio" name="src" value="path" checked>Folder on this computer</label>
+        <label><input type="radio" name="src" value="file">Upload a file</label>
+        <label><input type="radio" name="src" value="demo">Practice app</label></div>
+      <div data-src="path"><label class="lbl" for="wpath">Path</label><input id="wpath" class="mono" placeholder="C:\\Users\\you\\projects\\my_app"></div>
+      <div data-src="file" hidden><label class="lbl" for="wfile">A .zip of the project, or one .py / .js / .html file</label><input type="file" id="wfile" accept=".zip,.py,.js,.html,.htm,.ts"></div>
+      <div data-src="demo" hidden><p class="what">Tests the code of the practice library app that Validex serves at /demo.</p></div>
+    </section>
+
+    <section class="wzstep"><h2><span class="wzn">3</span>Anything specific to test?</h2>
+      <div class="seg wzseg" role="radiogroup" aria-label="Test everything or something specific">
+        <label><input type="radio" name="spec" value="no" checked>No, test everything</label>
+        <label><input type="radio" name="spec" value="yes">Yes, something specific</label></div>
+      <div id="wspec" hidden>
+        <div data-for="black"><label class="lbl" for="wreq">What should be checked? One thing per line.</label>
+          <textarea id="wreq" rows="5" spellcheck="false" placeholder='All images must have alt text
+Pages must load in under 2 seconds
+The contact form must reject an empty submission
+On /search, type "karachi" into "Book title", press Enter, then see "Karachi"'></textarea>
+          <div id="wprev" class="reqprev" aria-live="polite"></div></div>
+        <div data-for="white" hidden><label class="lbl" for="wtarget">A function, route or file name</label>
+          <input id="wtarget" class="mono" placeholder="e.g. add_book, /search or app.py"></div>
+      </div></section>
+
+    <details class="adv" data-for="black"><summary>More options</summary><div class="in">
+      <div class="full"><h4 style="margin:0 0 8px">How many pages</h4><div class="seg" role="radiogroup" aria-label="Scan depth">
+        ${Object.entries(depth).map(([k, v]) => `<label><input type="radio" name="depth" value="${k}" ${k === "standard" ? "checked" : ""}>${k[0].toUpperCase() + k.slice(1)}<small>up to ${v.pages} pages</small></label>`).join("")}</div></div>
+      <p class="full muted" style="font-size:.84rem;margin:4px 0 0">Need to log in first, limit which paths are scanned, tick checks from a list or import a requirements file?
+        <a href="#/new">Use the full scan form</a>.</p></div></details>
+
+    <button class="btn primary wzgo" id="wgo">Start testing</button>
+    <div class="err" id="werr" role="alert"></div></form>`;
+
+  const val = n => (document.querySelector(`input[name=${n}]:checked`) || {}).value;
+  const sync = () => {
+    const k = val("kind"), spec = val("spec") === "yes";
+    document.querySelectorAll("#wz [data-for]").forEach(el => el.hidden = el.dataset.for !== k);
+    $("#wspec").hidden = !spec;
+    document.querySelectorAll("#wz [data-src]").forEach(el => el.hidden = el.dataset.src !== val("src"));
+    $("#wwhat").textContent = WZ_EXPLAIN[val("mode")];
+    $("#werr").textContent = "";
+  };
+  document.querySelectorAll("#wz input[type=radio]").forEach(r => r.onchange = sync);
+  sync();
+  $("#wdemo").onclick = () => { $("#wurl").value = location.origin + "/demo/"; };
+  let t = null;
+  $("#wreq").oninput = () => { clearTimeout(t); t = setTimeout(wzPreview, 500); };
+  $("#wz").onsubmit = e => { e.preventDefault(); (val("kind") === "black" ? wzBlack : wzWhite)(val); };
+  (kind === "black" ? $("#wurl") : $("#wpath")).focus();
+}
+
+async function wzPreview() {
+  const text = $("#wreq").value.trim();
+  if (!text) { $("#wprev").innerHTML = ""; return []; }
+  const d = await api("/api/requirements/preview", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({text})});
+  const bad = d.requirements.filter(r => r.kind === "unknown");
+  $("#wprev").innerHTML = bad.length ? `<p class="muted" style="font-size:.82rem;margin:8px 0 0">Not understood, so these won't be tested: ${bad.map(r => `<b>${esc(r.text)}</b>`).join(", ")}.
+    Name a check (links, images, forms, load time…) or describe steps with quoted text.</p>` : "";
+  return d.requirements;
+}
+
+// The user may leave the wizard while a request is still running, so updates after an await check the form is still there.
+const wzGone = () => !$("#wz");
+function wzBusy(on, text) { const b = $("#wgo"); if (b) { b.disabled = on; b.textContent = on ? text || "Starting…" : "Start testing"; } }
+function wzFail(html) { wzBusy(false); const e = $("#werr"); if (e) e.innerHTML = html; }
+
+async function wzBlack(val) {
+  const url = $("#wurl").value.trim();
+  if (!url) { $("#werr").textContent = "Enter the website address, or use the practice site."; $("#wurl").focus(); return; }
+  const body = {url, mode: val("mode"), depth: val("depth") || "standard"};
+  wzBusy(true);
+  try {
+    if (val("spec") === "yes") {
+      const reqs = (await wzPreview()).filter(r => r.kind !== "unknown");
+      if (!reqs.length) return wzFail("Write at least one thing Validex understands, or choose \"No, test everything\".");
+      body.requirements = reqs;
+    }
+    const d = await jpost("/api/scans", body);
+    if (!wzGone()) location.hash = `#/scan/${d.id}`;
+  } catch (e) { wzFail(esc(e.message)); }
+}
+
+async function wzWhite(val) {
+  const fd = new FormData(), src = val("src");
+  if (src === "demo") fd.append("demo", "1");
+  else if (src === "path") { const p = $("#wpath").value.trim(); if (!p) { $("#werr").textContent = "Enter the folder or file path."; return; } fd.append("path", p); }
+  else { const f = $("#wfile").files[0]; if (!f) { $("#werr").textContent = "Choose a file first."; return; } fd.append("file", f); }
+  const target = val("spec") === "yes" ? $("#wtarget").value.trim() : "";
+  if (val("spec") === "yes" && !target) { $("#werr").textContent = "Name a function, route or file, or choose \"No, test everything\"."; return; }
+  wzBusy(true, "Analysing the code…");
+  let c, full;
+  try { c = await api("/api/code", {method: "POST", body: fd}); } catch (e) { return wzFail(esc(e.message)); }
+  if (wzGone()) return;
+  if (!target) { location.hash = `#/code/${c.id}`; return; }
+  // Something specific: jump straight to it.
+  try { full = await api("/api/code/" + c.id); } catch (e) { return wzFail(esc(e.message)); }
+  if (wzGone()) return;
+  const a = full.analysis || {}, q = target.toLowerCase();
+  const fn = (a.functions || []).find(f => f.name.toLowerCase() === q || f.name.toLowerCase().endsWith("." + q))
+          || (a.functions || []).find(f => f.name.toLowerCase().includes(q));
+  if (fn) { location.hash = `#/code/${c.id}/fn/${encodeURIComponent(fn.id)}`; return; }
+  if ((a.routes || []).some(r => (r.path || "").toLowerCase() === q || (r.path || "").toLowerCase().startsWith(q))) { location.hash = `#/code/${c.id}/routes`; return; }
+  const file = (a.files || []).find(f => f.path.toLowerCase().endsWith(q.replace(/\\/g, "/")));
+  if (file) { location.hash = `#/code/${c.id}/files`; setTimeout(() => showFile(c.id, file.path), 300); return; }
+  wzFail(`The code was analysed, but nothing called <b>${esc(target)}</b> was found. <a href="#/code/${c.id}">See everything that was found</a>.`);
+}
+
+// Clicking "Start testing" while already on the wizard starts it fresh.
+document.getElementById("newscan").addEventListener("click", () => { if (location.hash === "#/start") startView(); });
