@@ -61,11 +61,11 @@ section{{border:1px solid #E2E6EC;border-radius:8px;padding:10px 14px;margin:10p
 .pics{{display:flex;gap:8px;flex-wrap:wrap}} .pics img{{max-width:300px;max-height:180px;border:1px solid #ccd;border-radius:5px}} p{{margin:4px 0}}
 </style></head><body>
 <h1>Bug report</h1><div class=meta>Generated {datetime.now().strftime('%d %b %Y, %H:%M')} by Validex</div>
-<div class=kpi><div><b>{st['total']}</b>bugs in total</div><div><b>{st['open']}</b>open</div><div><b>{st['by_status']['fixed']}</b>awaiting QA</div>
+<div class=kpi><div><b>{st['total']}</b>bugs in total</div><div><b>{st['open']}</b>open</div><div><b>{st['by_status']['fixed']}</b>awaiting a tester</div>
 <div><b>{st['by_status']['closed']}</b>closed</div><div><b>{fix_time(st['avg_fix_hours'])}</b>average time to fix</div>
 <div><b>{st['reopen_rate'] if st['reopen_rate'] is not None else '–'}%</b>reopen rate</div></div>
 <div class=grid><div><h2>By status</h2><table>{status_rows}</table></div><div><h2>Open by severity</h2><table>{sev_rows}</table></div></div>
-<h2>By developer</h2><table><tr><th>Developer</th><th>Open</th><th>Fixed, awaiting QA</th><th>Closed</th></tr>{people}</table>
+<h2>By developer</h2><table><tr><th>Developer</th><th>Open</th><th>Fixed, awaiting a tester</th><th>Closed</th></tr>{people}</table>
 <h2>Bugs not yet closed ({len(open_rows)}), most severe first</h2>{items or '<p>None. Every bug is closed.</p>'}
 <h2>All bugs ({len(rows)})</h2><table><tr><th>#</th><th>Title</th><th>Severity</th><th>Status</th><th>Assignee</th><th>Reported</th><th>Closed</th></tr>
 {''.join(f"<tr><td>{b['id']}</td><td>{e(b['title'])}</td><td style='color:{SEV_COLOR.get(b['severity'], '#666')};text-transform:capitalize'>{e(b['severity'])}</td><td>{e(b['status_label'])}</td><td>{e(b['assignee'] or '–')}</td><td>{e(b['created'][:16])}</td><td>{e((b['closed_at'] or '–')[:16])}</td></tr>" for b in rows)}</table>

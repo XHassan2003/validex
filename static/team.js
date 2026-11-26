@@ -1,6 +1,6 @@
 // Validex: login-aware team features (dashboards, bugs, users)
 let USER = null, ROLES = {}, TEAM = [], BUGSRC = [], bugFilter = {status: "open", severity: "", assignee: "", mine: false, q: ""};
-const ST_LABEL = {new: "New", assigned: "Assigned", in_progress: "In progress", fixed: "Fixed · awaiting QA", reopened: "Reopened", closed: "Closed"};
+const ST_LABEL = {new: "New", assigned: "Assigned", in_progress: "In progress", fixed: "Fixed · awaiting tester", reopened: "Reopened", closed: "Closed"};
 const ST_COLOR = {new: "var(--minor)", assigned: "#2563EB", in_progress: "#7C3AED", fixed: "var(--accent)", reopened: "var(--fail)", closed: "var(--pass)"};
 const isQA = () => USER && (USER.role === "qa" || USER.role === "admin");
 const isAdmin = () => USER && USER.role === "admin";
@@ -45,12 +45,12 @@ async function home() {
   const bs = st.by_status, total = st.total || 0;
   let kpis, todo;
   if (USER.role === "dev") {
-    kpis = [["Assigned to me", mine.assigned, "fail"], ["Fixed, waiting for QA", mine.fixed, "pass"], ["Reopened (all)", bs.reopened, "warn"], ["Open bugs (team)", st.open, ""]];
+    kpis = [["Assigned to me", mine.assigned, "fail"], ["Fixed, waiting for a tester", mine.fixed, "pass"], ["Reopened (all)", bs.reopened, "warn"], ["Open bugs (team)", st.open, ""]];
     todo = {title: "My open bugs", q: `/api/bugs?mine=1&status=open`, empty: "Nothing assigned to you right now."};
   } else {
     kpis = [["Open bugs", st.open, "fail"], ["Fixed, awaiting your check", bs.fixed, "warn"], ["Closed this week", st.closed_week, "pass"], ["Reopen rate", st.reopen_rate == null ? "–" : st.reopen_rate + "%", ""],
             ["Avg. time to fix", st.avg_fix_hours == null ? "–" : st.avg_fix_hours < 1 ? Math.max(1, Math.round(st.avg_fix_hours * 60)) + " min" : st.avg_fix_hours + " h", ""], ["Scans run", scans.length, ""]];
-    todo = {title: "Fixed: re-test, then close or reopen", q: `/api/bugs?status=fixed`, empty: "No fixes waiting for QA."};
+    todo = {title: "Fixed: re-test, then close or reopen", q: `/api/bugs?status=fixed`, empty: "No fixes waiting for a tester."};
   }
   const list = await api(todo.q);
   if (location.hash !== here) return;
@@ -141,7 +141,7 @@ async function bugsView() {
     const rows = await api("/api/bugs?" + qs);
     $("#blist").innerHTML = bugRows(rows) || `<div class="card empty">No bugs match these filters.</div>`;
   };
-  $("#main").innerHTML = `<div class="top"><div><h1>Bugs</h1><div class="sub">Reported by QA, fixed by developers, verified by QA</div></div>
+  $("#main").innerHTML = `<div class="top"><div><h1>Bugs</h1><div class="sub">Reported by testers, fixed by developers, verified by testers</div></div>
     <div class="actions"><a class="btn" href="/api/bug-report" target="_blank" rel="noopener">Bug report</a><a class="btn" href="/api/bug-report.pdf">Bug report PDF</a>
     ${isQA() ? `<button class="btn primary" onclick="bugForm({})">Report a bug</button>` : ""}</div></div>
     <div class="filters" role="toolbar" aria-label="Filter bugs">
@@ -180,7 +180,7 @@ async function bugView(id) {
       <span>Reported by ${esc(b.reporter || "–")} ${ago(b.created)}</span><span>· Assigned to <b>${esc(b.assignee || "nobody")}</b></span>${b.reopen_count ? `<span>· reopened ${b.reopen_count}×</span>` : ""}</div></div>
       <div class="actions">${isAdmin() ? `<button class="btn" id="bdel" style="color:var(--fail)">Delete</button>` : ""}</div></div>
     <ol class="lifecycle" aria-label="Bug progress">${["Reported", b.status === "reopened" ? "Reopened" : "Assigned", "In progress", "Fixed", "Closed"].map((l, i) => `<li class="${i < at || b.status === "closed" ? "done" : i === at ? "now" : ""}">${l}</li>`).join("")}</ol>
-    ${b.status === "reopened" ? `<div class="card" style="border-left:4px solid var(--fail);margin-bottom:14px"><b>Reopened:</b> QA found the fix didn't work. Back with ${esc(b.assignee || "the developer")}.</div>` : ""}
+    ${b.status === "reopened" ? `<div class="card" style="border-left:4px solid var(--fail);margin-bottom:14px"><b>Reopened:</b> A tester found the fix didn't work. Back with ${esc(b.assignee || "the developer")}.</div>` : ""}
     <div class="grid" style="grid-template-columns:1fr 340px;align-items:start">
       <div class="grid">
         <div class="card"><h2>Details</h2><dl class="dl">
@@ -211,7 +211,7 @@ async function bugView(id) {
             <button type="button" class="btn" data-a="comment">Comment only</button></div>
           <p class="err" id="aerr" role="alert"></p>
           ${!isQA() && !owner ? `<p class="muted" style="font-size:.8rem">Only the assigned developer can start or fix this bug. You can still comment.</p>` : ""}
-          ${USER.role === "dev" ? `<p class="muted" style="font-size:.8rem">QA closes the bug after checking your fix.</p>` : ""}</form>
+          ${USER.role === "dev" ? `<p class="muted" style="font-size:.8rem">A tester closes the bug after checking your fix.</p>` : ""}</form>
         ${b.retest && b.retest.status === "done" ? `<div class="card" style="border-left:4px solid ${b.retest.result === "met" ? "var(--pass)" : "var(--fail)"}"><b>Latest re-test:</b> ${b.retest.result === "met" ? "the check now passes. You can close this bug." : b.retest.result === "not_met" ? "still failing. Consider reopening." : "couldn't run the check."}</div>` : ""}
       </aside></div>`;
   document.querySelectorAll("#actf [data-a]").forEach(btn => btn.onclick = () => bugAction(b.id, btn.dataset.a));
@@ -276,7 +276,7 @@ async function usersView() {
   gnav("users");
   if (!isAdmin()) { $("#main").innerHTML = `<div class="card empty">Only admins can manage the team.</div>`; return; }
   const us = await loadTeam();
-  $("#main").innerHTML = `<div class="top"><div><h1>Team</h1><div class="sub">${us.length} accounts · Admins manage users, QA tests and verifies, developers fix</div></div></div>
+  $("#main").innerHTML = `<div class="top"><div><h1>Team</h1><div class="sub">${us.length} accounts · Admins manage users, testers test and verify, developers fix</div></div></div>
     <div class="grid" style="grid-template-columns:1fr 340px;align-items:start">
       <div class="tablewrap"><table class="pt"><thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Status</th><th>Last login</th><th></th></tr></thead><tbody>
         ${us.map(u => `<tr><td><b>${esc(u.name)}</b>${u.id === USER.id ? ' <span class="muted">(you)</span>' : ""}</td><td class="mono">${esc(u.username)}</td>

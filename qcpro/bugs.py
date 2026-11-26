@@ -24,7 +24,7 @@ from . import db
 from .rules import SEVERITIES, info
 
 STATUSES = ["new", "assigned", "in_progress", "fixed", "reopened", "closed"]
-STATUS_LABEL = {"new": "New", "assigned": "Assigned", "in_progress": "In progress", "fixed": "Fixed (awaiting QA)",
+STATUS_LABEL = {"new": "New", "assigned": "Assigned", "in_progress": "In progress", "fixed": "Fixed (awaiting tester)",
                 "reopened": "Reopened", "closed": "Closed"}
 OPEN = ("new", "assigned", "in_progress", "reopened")
 UPLOADS = db.DATA / "uploads"
@@ -94,7 +94,7 @@ def attach_scan_image(bug_id, scan_id, filename):
 # ------------------------------------------------------------------ create / read
 def create(user, data, files=()):
     if user["role"] not in ("qa", "admin"):
-        raise Denied("Only QA or Admin users can report bugs.")
+        raise Denied("Only Tester or Admin users can report bugs.")
     title = (data.get("title") or "").strip()
     if not title:
         raise ValueError("Give the bug a title.")
@@ -191,7 +191,7 @@ def act(user, bid, action, text="", files=(), assignee_id=None, fields=None):
         _event(bid, user["id"], "comment", text.strip(), files=saved)
     elif action == "assign":
         if not is_qa:
-            raise Denied("Only QA or Admin users can assign bugs.")
+            raise Denied("Only Tester or Admin users can assign bugs.")
         target = db.q("SELECT id, name FROM users WHERE id=? AND role IN ('dev','admin') AND active=1", (int(assignee_id or 0),), one=True)
         if not target:
             raise ValueError("Choose an active developer.")
@@ -216,14 +216,14 @@ def act(user, bid, action, text="", files=(), assignee_id=None, fields=None):
         _event(bid, user["id"], "status", text.strip(), st, "fixed", saved)
     elif action == "close":
         if not is_qa:
-            raise Denied("Only QA can close bugs, after checking the fix.")
+            raise Denied("Only a tester can close bugs, after checking the fix.")
         if st == "closed":
             raise Denied("This bug is already closed.")
         db.x("UPDATE bugs SET status='closed', closed_at=? WHERE id=?", (now(), bid))
         _event(bid, user["id"], "status", text.strip() or "Verified and closed", st, "closed", saved)
     elif action == "reopen":
         if not is_qa:
-            raise Denied("Only QA can reopen bugs.")
+            raise Denied("Only a tester can reopen bugs.")
         if st not in ("fixed", "closed"):
             raise Denied("Only fixed or closed bugs can be reopened.")
         if not text.strip():
@@ -232,7 +232,7 @@ def act(user, bid, action, text="", files=(), assignee_id=None, fields=None):
         _event(bid, user["id"], "status", text.strip(), st, "reopened", saved)
     elif action == "edit":
         if not is_qa:
-            raise Denied("Only QA or Admin users can edit bug details.")
+            raise Denied("Only Tester or Admin users can edit bug details.")
         allowed = {k: v for k, v in (fields or {}).items() if k in ("title", "description", "steps", "expected", "actual", "severity", "page_url")}
         if "severity" in allowed and allowed["severity"] not in SEVERITIES:
             allowed.pop("severity")
@@ -260,7 +260,7 @@ RETESTS = {}
 def retest(user, bid):
     """Re-runs the bug's check on its page in a one-page focused scan. QA then closes or reopens with that proof."""
     if user["role"] not in ("qa", "admin"):
-        raise Denied("Only QA or Admin users can re-test bugs.")
+        raise Denied("Only Tester or Admin users can re-test bugs.")
     b = db.q("SELECT * FROM bugs WHERE id=?", (bid,), one=True)
     if not b or not b["rule"] or not b["page_url"]:
         raise ValueError("Only bugs created from a scan check can be re-tested automatically. Check this one by hand.")

@@ -5,7 +5,7 @@ from urllib.parse import parse_qsl, urlencode, urldefrag, urljoin, urlparse, url
 
 import requests
 
-UA = {"User-Agent": "Mozilla/5.0 QuickCheckPro/1.0 (+automated testing)"}
+UA = {"User-Agent": "Mozilla/5.0 Validex/1.0 (+automated testing)"}
 TRACKING = re.compile(r"^(utm_.*|fbclid|gclid|mc_cid|mc_eid|ref|_ga)$", re.I)
 SKIP_EXT = (".pdf", ".zip", ".rar", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".ico", ".mp4", ".mp3",
             ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".css", ".js", ".xml", ".json", ".txt")

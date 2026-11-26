@@ -7,7 +7,9 @@ const WZ_EXPLAIN = {
   both: "Everything: how it looks and whether it works.",
 };
 
+let WZ_CASES = null;
 function startView(pref) {
+  WZ_CASES = null;   // reload saved cases each time: their results change
   gnav("start");
   const canBlack = isQA();   // the server only lets testers and admins scan websites
   const kind = pref === "white" || !canBlack ? "white" : pref === "black" ? "black" : USER.role === "dev" ? "white" : "black";
@@ -58,6 +60,10 @@ On /search, type "karachi" into "Book title", press Enter, then see "Karachi"'><
           <div id="wprev" class="reqprev" aria-live="polite"></div></div>
         <div data-for="white" hidden><label class="lbl" for="wtarget">A function, route or file name</label>
           <input id="wtarget" class="mono" placeholder="e.g. add_book, /search or app.py"></div>
+        <div class="wzcases"><div class="lbl">…and/or run saved test cases <a href="#/tests" style="font-weight:600">manage test cases</a></div>
+          <div id="wcases" class="wzcl"><p class="muted">Loading…</p></div>
+          <p class="muted" data-for="black" style="font-size:.8rem;margin:6px 0 0">Cases without their own address run against the website above.</p>
+          <p class="muted" data-for="white" hidden style="font-size:.8rem;margin:6px 0 0">Saved cases run against the code they were written for, so you don't need step 2 for them.</p></div>
       </div></section>
 
     <details class="adv" data-for="black"><summary>More options</summary><div class="in">
@@ -76,6 +82,7 @@ On /search, type "karachi" into "Book title", press Enter, then see "Karachi"'><
     $("#wspec").hidden = !spec;
     document.querySelectorAll("#wz [data-src]").forEach(el => el.hidden = el.dataset.src !== val("src"));
     $("#wwhat").textContent = WZ_EXPLAIN[val("mode")];
+    if (spec && $("#wcases").dataset.kind !== k) wzCases(k);
     $("#werr").textContent = "";
   };
   document.querySelectorAll("#wz input[type=radio]").forEach(r => r.onchange = sync);
@@ -97,6 +104,32 @@ async function wzPreview() {
   return d.requirements;
 }
 
+// Saved test cases that fit the chosen kind: black box -> website steps; white box -> function and pytest cases.
+async function wzCases(kind) {
+  const box = $("#wcases"); box.dataset.kind = kind;
+  try { WZ_CASES = WZ_CASES || await api("/api/testcases"); } catch (e) { box.innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
+  if (wzGone() || box.dataset.kind !== kind) return;
+  const mine = WZ_CASES.filter(c => kind === "black" ? c.type === "blackbox" : c.type !== "blackbox");
+  box.innerHTML = mine.length ? mine.slice(0, 60).map(c => `<label><input type="checkbox" value="${c.id}"><b class="mono">${esc(c.code)}</b><span>${esc(c.title)}</span>${tcPill(c.status)}</label>`).join("")
+    : `<p class="muted" style="margin:0">No saved ${kind === "black" ? "black-box" : "white-box"} test cases yet. <a href="#/tests">Write one</a>.</p>`;
+}
+const wzPicked = () => [...document.querySelectorAll("#wcases input:checked")].map(i => +i.value);
+
+async function wzRunCases(ids, base) {
+  wzBusy(true, `Running ${ids.length} test case${ids.length === 1 ? "" : "s"}…`);
+  return jpost("/api/testcases/run", base ? {ids, base_url: base} : {ids});
+}
+
+// Results of saved test cases, shown in place of the wizard.
+function wzResults(runs, links = "") {
+  const n = s => runs.filter(r => r.status === s).length, title = id => ((WZ_CASES || []).find(c => c.id === id) || {}).title || "";
+  $("#main").innerHTML = `<div class="newscan"><h1>Test case results</h1>
+    <p class="lead">${runs.length} run · <b style="color:var(--pass)">${n("pass")} passed</b> · <b style="color:var(--fail)">${n("fail")} failed</b>${n("error") ? ` · <b style="color:var(--warn)">${n("error")} errors</b>` : ""}</p>
+    <div class="card"><ul class="toplist">${runs.map(r => `<li style="cursor:pointer" onclick="location.hash='#/test/${r.id}'">${tcPill(r.status)}<b class="mono">${esc(r.code)}</b>
+      <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(title(r.id))}</span><span class="muted" style="font-size:.8rem">details →</span></li>`).join("")}</ul></div>
+    <div class="actions" style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap">${links}<a class="btn" href="/api/testcase-report.pdf">Test case report (PDF)</a><a class="btn primary" href="#/start">Test something else</a></div></div>`;
+}
+
 // The user may leave the wizard while a request is still running, so updates after an await check the form is still there.
 const wzGone = () => !$("#wz");
 function wzBusy(on, text) { const b = $("#wgo"); if (b) { b.disabled = on; b.textContent = on ? text || "Starting…" : "Start testing"; } }
@@ -104,27 +137,44 @@ function wzFail(html) { wzBusy(false); const e = $("#werr"); if (e) e.innerHTML 
 
 async function wzBlack(val) {
   const url = $("#wurl").value.trim();
-  if (!url) { $("#werr").textContent = "Enter the website address, or use the practice site."; $("#wurl").focus(); return; }
-  const body = {url, mode: val("mode"), depth: val("depth") || "standard"};
+  const body = {url, mode: val("mode"), depth: val("depth") || "standard"}, spec = val("spec") === "yes", picked = spec ? wzPicked() : [];
+  // An address is needed unless only saved cases run and each has its own address.
+  const ownAddress = id => ((WZ_CASES || []).find(c => c.id === id) || {}).base_url;
+  const onlyCases = picked.length && !$("#wreq").value.trim();
+  if (!url && !(onlyCases && picked.every(ownAddress))) {
+    $("#werr").textContent = onlyCases ? "Enter the website address: some of the picked test cases don't have their own." : "Enter the website address, or use the practice site.";
+    $("#wurl").focus(); return;
+  }
   wzBusy(true);
   try {
-    if (val("spec") === "yes") {
+    let scan = null, runs = null;
+    if (spec) {
       const reqs = (await wzPreview()).filter(r => r.kind !== "unknown");
-      if (!reqs.length) return wzFail("Write at least one thing Validex understands, or choose \"No, test everything\".");
-      body.requirements = reqs;
+      if (!reqs.length && !picked.length) return wzFail("Write at least one thing Validex understands, pick a saved test case, or choose \"No, test everything\".");
+      if (reqs.length) body.requirements = reqs;
     }
-    const d = await jpost("/api/scans", body);
-    if (!wzGone()) location.hash = `#/scan/${d.id}`;
+    if (!spec || body.requirements) scan = await jpost("/api/scans", body);
+    if (wzGone()) return;
+    if (picked.length) runs = await wzRunCases(picked, url);
+    if (wzGone()) return;
+    if (!runs) { location.hash = `#/scan/${scan.id}`; return; }
+    wzResults(runs, scan ? `<a class="btn" href="#/scan/${scan.id}">See the website scan</a>` : "");
   } catch (e) { wzFail(esc(e.message)); }
 }
 
 async function wzWhite(val) {
+  const spec = val("spec") === "yes", target = spec ? $("#wtarget").value.trim() : "", picked = spec ? wzPicked() : [];
+  if (spec && !target && !picked.length) { $("#werr").textContent = "Name a function, route or file, pick a saved test case, or choose \"No, test everything\"."; return; }
+  if (picked.length && !target) {   // saved cases know their own code: no upload needed
+    try { const runs = await wzRunCases(picked); if (!wzGone()) wzResults(runs); } catch (e) { wzFail(esc(e.message)); }
+    return;
+  }
   const fd = new FormData(), src = val("src");
   if (src === "demo") fd.append("demo", "1");
   else if (src === "path") { const p = $("#wpath").value.trim(); if (!p) { $("#werr").textContent = "Enter the folder or file path."; return; } fd.append("path", p); }
   else { const f = $("#wfile").files[0]; if (!f) { $("#werr").textContent = "Choose a file first."; return; } fd.append("file", f); }
-  const target = val("spec") === "yes" ? $("#wtarget").value.trim() : "";
-  if (val("spec") === "yes" && !target) { $("#werr").textContent = "Name a function, route or file, or choose \"No, test everything\"."; return; }
+  let runs = null;
+  if (picked.length) { try { runs = await wzRunCases(picked); } catch (e) { return wzFail(esc(e.message)); } if (wzGone()) return; }
   wzBusy(true, "Analysing the code…");
   let c, full;
   try { c = await api("/api/code", {method: "POST", body: fd}); } catch (e) { return wzFail(esc(e.message)); }
@@ -136,11 +186,14 @@ async function wzWhite(val) {
   const a = full.analysis || {}, q = target.toLowerCase();
   const fn = (a.functions || []).find(f => f.name.toLowerCase() === q || f.name.toLowerCase().endsWith("." + q))
           || (a.functions || []).find(f => f.name.toLowerCase().includes(q));
-  if (fn) { location.hash = `#/code/${c.id}/fn/${encodeURIComponent(fn.id)}`; return; }
-  if ((a.routes || []).some(r => (r.path || "").toLowerCase() === q || (r.path || "").toLowerCase().startsWith(q))) { location.hash = `#/code/${c.id}/routes`; return; }
   const file = (a.files || []).find(f => f.path.toLowerCase().endsWith(q.replace(/\\/g, "/")));
-  if (file) { location.hash = `#/code/${c.id}/files`; setTimeout(() => showFile(c.id, file.path), 300); return; }
-  wzFail(`The code was analysed, but nothing called <b>${esc(target)}</b> was found. <a href="#/code/${c.id}">See everything that was found</a>.`);
+  const where = fn ? `#/code/${c.id}/fn/${encodeURIComponent(fn.id)}`
+    : (a.routes || []).some(r => (r.path || "").toLowerCase() === q || (r.path || "").toLowerCase().startsWith(q)) ? `#/code/${c.id}/routes`
+    : file ? `#/code/${c.id}/files` : null;
+  if (runs) return wzResults(runs, where ? `<a class="btn" href="${where}">Open ${esc(target)}</a>` : `<a class="btn" href="#/code/${c.id}">See the code (nothing called ${esc(target)} was found)</a>`);
+  if (!where) return wzFail(`The code was analysed, but nothing called <b>${esc(target)}</b> was found. <a href="#/code/${c.id}">See everything that was found</a>.`);
+  location.hash = where;
+  if (file && !fn) setTimeout(() => showFile(c.id, file.path), 300);
 }
 
 // Clicking "Start testing" while already on the wizard starts it fresh.

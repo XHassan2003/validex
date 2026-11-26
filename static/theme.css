@@ -187,3 +187,11 @@ a.fchip{text-decoration:none;color:var(--ink)}
 a.startcard:hover{border-color:var(--accent)}
 .startcard.off{opacity:.55}
 .startcard small{color:var(--warn);font-weight:600;font-size:.8rem}
+
+/* ---------- Wizard: saved test cases ---------- */
+.wzcases{margin-top:16px}
+.wzcl{max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:6px}
+.wzcl label{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:6px;cursor:pointer;font-size:.88rem}
+.wzcl label:hover{background:var(--sunk)}
+.wzcl label span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wzcl input{accent-color:var(--accent)}

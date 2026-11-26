@@ -39,11 +39,11 @@ form h2{font-size:1.8rem}
   <div>
     <div class="brand"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="7" fill="#0D9488"/><path d="M8 15.5l4.5 4.5L22 10" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Validex</span></div>
     <h1>Test the website and the code. Track every bug. Prove every fix.</h1>
-    <p>Black-box tests check the running website, white-box tests check the source code line by line. QA reports failures as bugs, developers fix them, and QA re-tests before anything is closed.</p>
+    <p>Black-box tests check the running website, white-box tests check the source code line by line. Testers report failures as bugs, developers fix them, and testers re-test before anything is closed.</p>
     <ul class="flow">
-      <li><b>QA</b><span>Write and upload test cases, run them, report bugs</span></li>
+      <li><b>Tester</b><span>Write and upload test cases, run them, report bugs</span></li>
       <li><b>Dev</b><span>Fix assigned bugs, comment and upload proof</span></li>
-      <li><b>QA</b><span>Re-test, then close or reopen</span></li>
+      <li><b>Tester</b><span>Re-test, then close or reopen</span></li>
       <li><b>Admin</b><span>Manage the team and see everything</span></li>
     </ul>
   </div>
@@ -63,7 +63,7 @@ const post = (u, b) => fetch(u, {method: "POST", headers: {"Content-Type": "appl
   if (st.user) { location.href = "/"; return; }
   const f = $("#f");
   if (st.setup_needed) {
-    f.innerHTML = `<h2>Set up Validex</h2><p class="sub">First run: create the admin account. You can add QA and developer accounts afterwards.</p>
+    f.innerHTML = `<h2>Set up Validex</h2><p class="sub">First run: create the admin account. You can add tester and developer accounts afterwards.</p>
       <label for="name">Your name</label><input id="name" type="text" autocomplete="name" placeholder="Syed Umer Ali Qazi">
       <label for="u">Username</label><input id="u" type="text" autocomplete="username" required>
       <label for="p">Password <span class="muted" style="font-weight:500">(6+ characters)</span></label><input id="p" type="password" autocomplete="new-password" required>

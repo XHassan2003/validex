@@ -13,7 +13,7 @@ from playwright.sync_api import TimeoutError as PWTimeout
 SAMPLE = {"email": "qa.test@example.com", "number": "5", "tel": "03001234567", "url": "https://example.com",
           "password": "Test1234!", "date": "2026-01-15", "search": "test", "text": "Test", "": "Test"}
 INVALID = {"email": "not-an-email", "number": "abc", "url": "not a url", "tel": "abc"}
-UA = {"User-Agent": "Mozilla/5.0 QuickCheckPro/1.0 (+automated testing)"}
+UA = {"User-Agent": "Mozilla/5.0 Validex/1.0 (+automated testing)"}
 
 FILL_JS = """([i, sample]) => {
   const f = document.forms[i]; let n = 0;
@@ -21,7 +21,7 @@ FILL_JS = """([i, sample]) => {
     const t = (el.type || '').toLowerCase(); if (el.disabled || el.readOnly) return;
     if (t === 'checkbox' || t === 'radio') el.checked = true;
     else if (el.tagName === 'SELECT') { if (el.options.length > 1) el.selectedIndex = 1; }
-    else if (el.tagName === 'TEXTAREA') el.value = 'Automated test message from QuickCheck Pro.';
+    else if (el.tagName === 'TEXTAREA') el.value = 'Automated test message from Validex.';
     else if (sample[t] !== undefined) el.value = sample[t];
     else if (t !== 'file') el.value = sample['text'] || 'Test';
     el.dispatchEvent(new Event('input', {bubbles: true})); el.dispatchEvent(new Event('change', {bubbles: true})); n++;

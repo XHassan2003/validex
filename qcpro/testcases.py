@@ -102,7 +102,7 @@ def _check(d, existing=None):
 
 def create(user, data):
     if user["role"] not in ("qa", "admin"):
-        raise Denied("Only QA or Admin users can write test cases.")
+        raise Denied("Only Tester or Admin users can write test cases.")
     d = _clean(data)
     d.setdefault("type", "blackbox")
     d.setdefault("priority", "medium")
@@ -117,7 +117,7 @@ def create(user, data):
 
 def update(user, tid, data):
     if user["role"] not in ("qa", "admin"):
-        raise Denied("Only QA or Admin users can edit test cases.")
+        raise Denied("Only Tester or Admin users can edit test cases.")
     old = db.q("SELECT * FROM test_cases WHERE id=?", (tid,), one=True)
     if not old:
         raise ValueError("Test case not found.")
@@ -130,7 +130,7 @@ def update(user, tid, data):
 
 def delete(user, tid):
     if user["role"] not in ("qa", "admin"):
-        raise Denied("Only QA or Admin users can delete test cases.")
+        raise Denied("Only Tester or Admin users can delete test cases.")
     db.x("DELETE FROM test_runs WHERE case_id=?", (tid,))
     db.x("DELETE FROM test_cases WHERE id=?", (tid,))
 
@@ -182,7 +182,7 @@ def import_file(user, content, filename, defaults=None):
        white box  case_id,title,function,inputs,expected     (function as module:name or just name)
        either     + optional priority, module, description"""
     if user["role"] not in ("qa", "admin"):
-        raise Denied("Only QA or Admin users can upload test cases.")
+        raise Denied("Only Tester or Admin users can upload test cases.")
     defaults = defaults or {}
     content = content.lstrip("﻿")
     made, problems = [], []

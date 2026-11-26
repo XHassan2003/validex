@@ -210,7 +210,7 @@ async function testsView() {
     if ($("#tall")) $("#tall").onchange = e => document.querySelectorAll(".tsel").forEach(x => x.checked = e.target.checked);
   };
   const k = st.by_status;
-  $("#main").innerHTML = `<div class="top"><div><h1>Test cases</h1><div class="sub">QA writes or uploads test cases, runs them, and reports failures as bugs. Developers can run them to check their fixes.</div></div>
+  $("#main").innerHTML = `<div class="top"><div><h1>Test cases</h1><div class="sub">Testers write or upload test cases, run them, and report failures as bugs. Developers can run them to check their fixes.</div></div>
     <div class="actions"><a class="btn" href="/api/testcase-report" target="_blank" rel="noopener">Test case report</a><a class="btn" href="/api/testcase-report.pdf">Report PDF</a>
       ${isQA() ? `<button class="btn" id="timp">Upload test cases</button><button class="btn primary" onclick="tcForm({})">New test case</button>` : ""}</div></div>
     <div class="grid k6" style="margin-bottom:16px">${[["Test cases", st.total, ""], ["Passed", k.pass, "pass"], ["Failed", k.fail, "fail"], ["Errors", k.error, "warn"], ["Not run yet", k.not_run, ""],

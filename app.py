@@ -222,7 +222,7 @@ def report_pdf(sid):
     s = scan_or_404(sid)
     out = db.DATA / "scans" / sid / "report.pdf"
     report.pdf(sid, out)
-    return send_file(out, as_attachment=True, download_name=f"quickcheck-{s['host'].replace(':', '_')}-{sid}.pdf")
+    return send_file(out, as_attachment=True, download_name=f"validex-{s['host'].replace(':', '_')}-{sid}.pdf")
 
 
 @app.get("/api/scans/<sid>/tests.py")

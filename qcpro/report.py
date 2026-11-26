@@ -66,7 +66,7 @@ def build(sid, for_pdf=False):
                    f"<td>{p['load_ms'] or '–'}</td><td>{p['passed']}/{p['tests']}</td>"
                    f"<td>{issue_text(p['issues'])}</td></tr>" for p in pages)
     sevs = sm.get("severity", {})
-    return f"""<!doctype html><html lang=en><head><meta charset=utf-8><title>QuickCheck Pro report: {e(s['host'])}</title>
+    return f"""<!doctype html><html lang=en><head><meta charset=utf-8><title>Validex report: {e(s['host'])}</title>
 <style>
 body{{font:13px/1.55 "Segoe UI",system-ui,sans-serif;color:#0F1B2D;margin:0 auto;max-width:1000px;padding:32px}}
 h1{{font-size:26px;margin:0}} h2{{font-size:18px;margin:30px 0 8px;border-bottom:2px solid #0F1B2D;padding-bottom:4px}}
