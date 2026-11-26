@@ -43,7 +43,8 @@ async function codeList() {
         <label class="lbl" for="lnp">Path on this computer</label><input id="lnp" class="mono" placeholder="C:\\Users\\you\\projects\\my_app">
         <label class="lbl" for="lnn">Name <span class="muted" style="font-weight:500">optional</span></label><input id="lnn" placeholder="e.g. Library app">
         <button class="btn primary" style="margin-top:16px;width:100%;justify-content:center">Link and analyse</button>
-        <button type="button" class="btn" id="updemo" style="margin-top:8px;width:100%;justify-content:center">Use the practice app (served at /demo)</button>
+        <button type="button" class="btn" data-practice="shop" style="margin-top:8px;width:100%;justify-content:center">Practice code: Corner Shop (functions)</button>
+        <button type="button" class="btn" data-practice="library" style="margin-top:8px;width:100%;justify-content:center">Practice code: Greenfield Library (web app at /demo)</button>
         <p class="err" id="lnerr" role="alert"></p></form>
       <form class="card" id="upf"><h2>…or upload a copy</h2>
         <label class="lbl" for="upfile">File <span class="muted" style="font-weight:500">.zip of the project, or one .py / .js / .html file</span></label><input type="file" id="upfile" accept=".zip,.py,.js,.html,.htm,.ts">
@@ -55,7 +56,7 @@ async function codeList() {
   $("#upf").onsubmit = e => { e.preventDefault(); const f = $("#upfile").files[0]; if (!f) { $("#uperr").textContent = "Choose a file first."; return; }
     const fd = new FormData(); fd.append("file", f); fd.append("name", $("#upn").value); send(fd, "#uperr"); };
   $("#lnf").onsubmit = e => { e.preventDefault(); const fd = new FormData(); fd.append("path", $("#lnp").value); fd.append("name", $("#lnn").value); send(fd, "#lnerr"); };
-  $("#updemo").onclick = () => { const fd = new FormData(); fd.append("demo", "1"); send(fd, "#lnerr"); };
+  document.querySelectorAll("[data-practice]").forEach(b => b.onclick = () => { const fd = new FormData(); fd.append("demo", b.dataset.practice); send(fd, "#lnerr"); });
 }
 
 async function codeView(id, tab = "functions") {
@@ -165,7 +166,7 @@ async function fnLab(cid, fid) {
           <td style="white-space:normal;min-width:130px">${res ? `${tcPill(res.status)}<div class="mono" style="font-size:.74rem;margin-top:3px;word-break:break-word">${esc(res.actual.length > 90 ? res.actual.slice(0, 90) + "…" : res.actual)}</div>${res.status !== "pass" && res.detail && !res.actual.startsWith("raises") ? `<div class="muted" style="font-size:.72rem">${esc(res.detail)}</div>` : ""}` : ""}</td>
           <td><button class="x" data-del="${i}" aria-label="Remove row">×</button></td></tr>`; }).join("")}</tbody></table>
       <div class="abtns"><button class="btn" id="addrow">+ Add row</button><button class="btn" id="sugg" title="Boundary value analysis + equivalence partitioning">Suggest inputs (BVA + EP)</button>
-        <button class="btn primary" id="runlab">Run ${rows.length} test${rows.length === 1 ? "" : "s"}</button>${isQA() ? `<button class="btn" id="savelab">Save rows as test cases</button>` : ""}</div>
+        <button class="btn primary" id="runlab">Run ${rows.length} test${rows.length === 1 ? "" : "s"}</button>${canWhite() ? `<button class="btn" id="savelab">Save rows as test cases</button>` : ""}</div>
       <p class="err" id="laberr" role="alert"></p>
       ${last ? `<div class="sumline">${["pass", "fail", "error"].map(s => { const n = last.results.filter(r => r.status === s).length; return n ? `${tcPill(s)} <b>${n}</b>` : ""; }).join(" ")}
         ${last.results.some(r => r.status === "fail") && isQA() ? `<button class="btn" id="bugfail" style="margin-left:auto">Report failures as a bug</button>` : ""}</div>` : ""}
@@ -212,7 +213,7 @@ async function testsView() {
   const k = st.by_status;
   $("#main").innerHTML = `<div class="top"><div><h1>Test cases</h1><div class="sub">Testers write or upload test cases, run them, and report failures as bugs. Developers can run them to check their fixes.</div></div>
     <div class="actions"><a class="btn" href="/api/testcase-report" target="_blank" rel="noopener">Test case report</a><a class="btn" href="/api/testcase-report.pdf">Report PDF</a>
-      ${isQA() ? `<button class="btn" id="timp">Upload test cases</button><button class="btn primary" onclick="tcForm({})">New test case</button>` : ""}</div></div>
+      <button class="btn" id="timp">Upload test cases</button><button class="btn primary" onclick="tcForm({})">New test case</button></div></div>
     <div class="grid k6" style="margin-bottom:16px">${[["Test cases", st.total, ""], ["Passed", k.pass, "pass"], ["Failed", k.fail, "fail"], ["Errors", k.error, "warn"], ["Not run yet", k.not_run, ""],
       ["Pass rate", st.pass_rate == null ? "–" : st.pass_rate + "%", ""]].map(([l, v, c]) => `<div class="kpi ${c}"><b>${v}</b><span>${l}</span></div>`).join("")}</div>
     <div class="filters" role="toolbar" aria-label="Filter test cases">
@@ -252,11 +253,11 @@ TC01,Login works,goto,,/login
 TC01,,fill,#user,student
 TC01,,click,#submit,
 TC01,,expect_text,#message,Welcome</pre><a href="/static/samples/test_cases.csv" download>Sample file</a></div>
-    <div class="card" style="padding:12px"><b>White box</b> (one row per test)<pre class="out">case_id,title,function,inputs,expected
+    ${canWhite() ? `<div class="card" style="padding:12px"><b>White box</b> (one row per test)<pre class="out">case_id,title,function,inputs,expected
 WB01,1 day late,calculate_fine,"1, 'public'",10
-WB02,Negative,calculate_fine,-1,raises ValueError</pre><a href="/static/samples/whitebox_cases.csv" download>Sample file</a></div></div>
+WB02,Negative,calculate_fine,-1,raises ValueError</pre><a href="/static/samples/whitebox_cases.csv" download>Sample file</a></div>` : ""}</div>
     <label class="lbl" for="ifile">File</label><input type="file" id="ifile" accept=".csv,.json,.txt" required>
-    <div class="row2"><div><label class="lbl" for="icb">Code (for white-box rows)</label><select id="icb"><option value="">–</option>${codes.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("")}</select></div>
+    <div class="row2"><div ${canWhite() ? "" : "hidden"}><label class="lbl" for="icb">Code (for white-box rows)</label><select id="icb"><option value="">–</option>${codes.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("")}</select></div>
       <div><label class="lbl" for="ibase">Website (for black-box rows)</label><input id="ibase" placeholder="${esc(location.origin)}/demo/"></div></div>
     <p class="err" id="ierr" role="alert"></p><div style="display:flex;justify-content:flex-end"><button class="btn primary">Upload</button></div></form>`;
   d.showModal(); $("#ix").onclick = () => d.close();
@@ -269,8 +270,8 @@ WB02,Negative,calculate_fine,-1,raises ValueError</pre><a href="/static/samples/
 }
 
 async function tcForm(tc) {
-  if (!isQA()) return;
-  const [codes] = await Promise.all([api("/api/code"), loadTeam()]);
+  if (!canCase(tc.type || "blackbox")) return;
+  const [codes] = await Promise.all([canWhite() ? api("/api/code") : [], loadTeam()]);
   let type = tc.type || "blackbox", steps = (tc.steps && tc.steps.length) ? tc.steps.map(s => ({...s})) : [{action: "goto", target: "", value: "/"}, {action: "expect_text", target: "body", value: ""}];
   let fns = [];
   const d = $("#bugdlg");
@@ -278,7 +279,7 @@ async function tcForm(tc) {
   if (tc.codebase_id || codes[0]) await loadFns(tc.codebase_id || codes[0].id);
   const draw = () => {
     d.innerHTML = `<form method="dialog" id="tcf" class="bform"><header><h2>${tc.id ? "Edit " + esc(tc.code) : "New test case"}</h2><button type="button" class="btn" id="tx">Cancel</button></header>
-      <div class="seg" style="margin-top:4px">${Object.entries({blackbox: "Black box · website steps", whitebox: "White box · a function", code: "Code · pytest"}).map(([k, l]) => `<button type="button" data-t="${k}" aria-pressed="${type === k}">${l}</button>`).join("")}</div>
+      <div class="seg" style="margin-top:4px">${Object.entries({blackbox: "Black box · website steps", whitebox: "White box · a function", code: "Code · pytest"}).filter(([k]) => canCase(k)).map(([k, l]) => `<button type="button" data-t="${k}" aria-pressed="${type === k}">${l}</button>`).join("")}</div>
       <label class="lbl" for="tt">Title</label><input id="tt" value="${esc(tc.title || "")}" required placeholder="What should happen">
       <div class="row3"><div><label class="lbl" for="tp">Priority</label><select id="tp">${["high", "medium", "low"].map(p => `<option ${p === (tc.priority || "medium") ? "selected" : ""}>${p}</option>`).join("")}</select></div>
         <div><label class="lbl" for="tm">Module / feature</label><input id="tm" value="${esc(tc.module || "")}" placeholder="e.g. Login"></div>
@@ -329,7 +330,7 @@ async function testView(id) {
   $("#main").innerHTML = `<div class="top"><div><div class="sub" style="margin:0 0 4px"><a href="#/tests">Test cases</a> / ${esc(t.code)}</div><h1>${esc(t.title)}</h1>
       <div class="sub">${tcPill(t.status)} ${typePill(t.type)} <span class="prio ${t.priority}">${esc(t.priority)}</span><span>Written by ${esc(t.author || "–")} ${ago(t.created)}</span>${t.assignee ? `<span>· tester ${esc(t.assignee)}</span>` : ""}
       ${t.bug_id ? `<span>· bug <a href="#/bug/${t.bug_id}">#${t.bug_id}</a> (${esc(ST_LABEL[t.bug_status] || t.bug_status || "")})</span>` : ""}</div></div>
-      <div class="actions"><button class="btn" id="tcode">View as code</button>${isQA() ? `<button class="btn" id="tedit">Edit</button><button class="btn" id="tdel" style="color:var(--fail)">Delete</button>` : ""}<button class="btn primary" id="trun">Run now</button></div></div>
+      <div class="actions"><button class="btn" id="tcode">View as code</button>${canCase(t.type) ? `<button class="btn" id="tedit">Edit</button><button class="btn" id="tdel" style="color:var(--fail)">Delete</button>` : ""}<button class="btn primary" id="trun">Run now</button></div></div>
     <p class="err" id="terr" role="alert"></p>
     <div class="grid" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start">
       <div class="grid"><div class="card"><h2>Test case</h2><dl class="dl">${t.module ? `<dt>Module</dt><dd>${esc(t.module)}</dd>` : ""}${t.description ? `<dt>Description</dt><dd style="white-space:pre-wrap">${esc(t.description)}</dd>` : ""}${what}</dl></div>

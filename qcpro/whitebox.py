@@ -73,6 +73,11 @@ def link(user, path, name=""):
     root, only = (p.parent, p.name) if p.is_file() else (p, None)
     if any(part in SKIP_DIRS for part in root.parts[-2:]):
         raise ValueError("That looks like a virtual-environment or build folder; point at the project folder instead.")
+    same = db.q("SELECT id FROM codebases WHERE source_path=? AND COALESCE(only_file,'')=? ORDER BY id DESC",
+                (str(root.resolve()), only or ""), one=True)
+    if same:                                   # already linked: analyse it again instead of adding a duplicate
+        analyse(same["id"])
+        return get(same["id"])
     cid = db.x("INSERT INTO codebases (name, filename, uploaded_by, created, source_path, only_file) VALUES (?,?,?,?,?,?)",
                ((name or p.name).strip()[:80], str(p), user["id"], now(), str(root.resolve()), only))
     try:
@@ -103,20 +108,68 @@ def _store(user, filename, data, name=""):
     ext = Path(filename).suffix.lower()
     if ext != ".zip" and ext not in TEXT_EXT:
         raise ValueError("Upload a .zip of the project, or a single .py, .js or .html file.")
-    cid = db.x("INSERT INTO codebases (name, filename, uploaded_by, created) VALUES (?,?,?,?)",
-               ((name or Path(filename).stem).strip()[:80], filename, user["id"], now()))
+    label = (name or Path(filename).stem).strip()[:80]
+    same = db.q("SELECT id FROM codebases WHERE source_path IS NULL AND LOWER(name)=LOWER(?) ORDER BY id DESC", (label,), one=True)
+    if same:
+        return _replace(same["id"], filename, data)
+    cid = db.x("INSERT INTO codebases (name, filename, uploaded_by, created) VALUES (?,?,?,?)", (label, filename, user["id"], now()))
     dest = src_dir(cid)
     dest.mkdir(parents=True, exist_ok=True)
     try:
-        if ext == ".zip":
-            _unzip(data, dest)
-        else:
-            (dest / filename).write_bytes(data)
+        _extract(filename, data, dest)
         analyse(cid)
     except Exception:
         delete(cid)
         raise
     return get(cid)
+
+
+def _extract(filename, data, dest):
+    if Path(filename).suffix.lower() == ".zip":
+        _unzip(data, dest)
+    else:
+        (dest / filename).write_bytes(data)
+
+
+def _replace(cid, filename, data):
+    """A new version of an uploaded project: unpack it beside the old code first, then swap, so a bad zip changes nothing.
+    The project keeps its id, so its test cases stay linked."""
+    dest = src_dir(cid)
+    tmp = dest.parent / "incoming"
+    shutil.rmtree(tmp, ignore_errors=True)
+    tmp.mkdir(parents=True)
+    try:
+        _extract(filename, data, tmp)
+    except Exception:
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise
+    shutil.rmtree(dest, ignore_errors=True)
+    tmp.rename(dest)
+    db.x("UPDATE codebases SET filename=? WHERE id=?", (filename, cid))
+    analyse(cid)
+    return get(cid)
+
+
+def merge_duplicates():
+    """One-off tidy-up for databases made before linking was de-duplicated: projects linked to the same folder
+    become one (the newest), and their test cases and API results move to it. Linked folders are never touched."""
+    groups = {}
+    for r in db.q("SELECT id, source_path, COALESCE(only_file,'') f, api FROM codebases WHERE source_path IS NOT NULL ORDER BY id"):
+        groups.setdefault((r["source_path"], r["f"]), []).append(r)
+    merged = 0
+    for rows in groups.values():
+        keep, olds = rows[-1], rows[:-1]
+        for old in olds:
+            try:
+                db.x("UPDATE test_cases SET codebase_id=? WHERE codebase_id=?", (keep["id"], old["id"]))
+            except Exception:
+                pass                           # no test_cases table yet
+            if not keep["api"] and old["api"]:
+                db.x("UPDATE codebases SET api=? WHERE id=?", (old["api"], keep["id"]))
+                keep["api"] = old["api"]
+            delete(old["id"])
+            merged += 1
+    return merged
 
 
 def _unzip(data, dest):
@@ -151,12 +204,20 @@ def _unzip(data, dest):
         inner.rmdir()
 
 
-DEMO_DIR = Path(__file__).resolve().parent.parent / "demo_code"
+ROOT = Path(__file__).resolve().parent.parent
+DEMO_DIR = ROOT / "demo_code"
+PRACTICE = {
+    "library": (DEMO_DIR, "Greenfield Library (practice app)",
+                "A small Flask web app, also served at /demo: functions, web routes and API tests, so it can be tested both ways."),
+    "shop": (ROOT / "practice_code", "Corner Shop (white-box practice)",
+             "Plain Python functions with deliberate bugs for boundary values, branch coverage, loops and code review. Answer key in README.md."),
+}
 
 
-def demo(user):
-    """Links the practice web app's folder (demo_code/), the same app served at /demo."""
-    return link(user, str(DEMO_DIR), "Greenfield Library (practice app)")
+def demo(user, which="library"):
+    """Links one of the practice code sets that ship with Validex."""
+    path, name, _ = PRACTICE.get(which) or PRACTICE["library"]
+    return link(user, str(path), name)
 
 
 def listing():

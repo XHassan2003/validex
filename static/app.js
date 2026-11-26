@@ -31,7 +31,8 @@ async function route() {
   closeDrawer();
   const [, a, id, tab] = location.hash.split("/");
   if (!a) { location.hash = "#/home"; return; }
-  if (["home", "start", "dashboard", "reports", "bugs", "bug", "users", "code", "tests", "test"].includes(a) || (a === "new" && !isQA())) {
+  if (a === "code" && !canWhite()) { location.hash = "#/home"; return; }   // testers work from the website, not the code
+  if (["home", "start", "dashboard", "reports", "bugs", "bug", "users", "code", "tests", "test"].includes(a)) {
     S = null; recent();
     if (a === "code") return !id ? codeList() : tab === "fn" ? fnLab(id, decodeURIComponent(location.hash.split("/").slice(4).join("/"))) : codeView(id, tab || "functions");
     if (a === "start") return startView(id);
@@ -85,7 +86,7 @@ function header(extra = "") {
     <div class="actions">${extra}${S.status === "running" ? "" : `<a class="btn" href="/api/scans/${S.id}/report.pdf">Report (PDF)</a>
       ${S.requirements ? `<a class="btn" href="/api/scans/${S.id}/requirements-report.pdf">Requirements (PDF)</a>` : ""}
       <a class="btn" href="/api/scans/${S.id}/tests.py" title="A Pytest + Playwright file built from this scan">Test code</a>`}
-    ${isQA() ? `<button class="btn primary" onclick="rescan()">Scan again</button>` : ""}</div></div>
+    <button class="btn primary" onclick="rescan()">Scan again</button></div></div>
     ${S.error ? `<div class="card" style="border-color:var(--fail);margin-bottom:14px"><b>The scan stopped:</b> ${esc(S.error)}</div>` : ""}
     ${(S.progress?.notes || []).length ? `<div class="card" style="margin-bottom:14px">${S.progress.notes.map(esc).join("<br>")}</div>` : ""}
     ${S.status === "running" ? "" : tabbar()}`;

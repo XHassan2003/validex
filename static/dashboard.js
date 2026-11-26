@@ -49,7 +49,7 @@ async function dashboardView() {
 
     <div class="card" style="margin-bottom:16px"><h2>Code projects <small>white box · latest upload of each</small></h2>${d.code.length ? `<div class="tablewrap" style="border:0"><table class="pt">
       <thead><tr><th>Project</th><th>Problems</th><th>Functions</th><th>Routes</th><th>Avg. / max complexity</th><th>Size</th><th>Last tested</th></tr></thead><tbody>${d.code.map(c => `
-      <tr onclick="location.hash='#/code/${c.id}'" tabindex="0" onkeydown="if(event.key==='Enter')location.hash='#/code/${c.id}'">
+      <tr ${canWhite() ? `onclick="location.hash='#/code/${c.id}'" tabindex="0" onkeydown="if(event.key==='Enter')location.hash='#/code/${c.id}'"` : `style="cursor:default"`}>
         <td><b>${esc(c.name)}</b></td><td>${sevDots(c.severity)}</td><td>${c.functions}</td><td>${c.routes}</td>
         <td><span class="cx ${c.max_complexity > 10 ? "bad" : c.max_complexity > 5 ? "mid" : ""}">${c.avg_complexity ?? "–"} / ${c.max_complexity ?? "–"}</span></td>
         <td class="muted">${c.files} files · ${c.lines} lines</td><td class="muted">${ago(c.created)}</td></tr>`).join("")}</tbody></table></div>`

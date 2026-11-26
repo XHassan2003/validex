@@ -17,6 +17,7 @@ from qcpro import requirements as reqmod
 from qcpro.rules import CATEGORY_LABEL, R
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
+whitebox.merge_duplicates()     # one project per linked folder (older databases could have copies)
 app = Flask(__name__, static_folder=None)
 app.json.sort_keys = False
 app.secret_key = auth.secret_key()
@@ -103,7 +104,7 @@ def _clean_reqs(items):
 
 
 @app.post("/api/scans")
-@auth.require("qa", "admin")
+@auth.require("qa", "dev", "admin")
 def start_scan():
     b = request.get_json(silent=True) or {}
     url = (b.get("url") or "").strip()
@@ -426,10 +427,11 @@ def code_list():
 
 
 @app.post("/api/code")
-@auth.require()
+@auth.require("dev", "admin")
 def code_upload():
     if request.form.get("demo"):
-        return _call(whitebox.demo, request.user)
+        which = request.form["demo"]
+        return _call(whitebox.demo, request.user, "library" if which == "1" else which)
     if request.form.get("path"):
         return _call(whitebox.link, request.user, request.form["path"], request.form.get("name", ""))
     f = request.files.get("file")
@@ -438,28 +440,45 @@ def code_upload():
     return _call(whitebox.upload, request.user, f, request.form.get("name", ""))
 
 
-@app.get("/api/code/<int:cid>")
+@app.get("/api/practice/<name>.zip")
 @auth.require()
+def practice_zip(name):
+    """The practice code sets as a zip, to read the answer key or practise uploading code."""
+    if name not in whitebox.PRACTICE:
+        abort(404)
+    import io, zipfile
+    folder, title, _ = whitebox.PRACTICE[name]
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for f in sorted(folder.rglob("*")):
+            if f.is_file() and "__pycache__" not in f.parts:
+                z.write(f, f"{folder.name}/{f.relative_to(folder).as_posix()}")
+    buf.seek(0)
+    return send_file(buf, mimetype="application/zip", as_attachment=True, download_name=f"validex-practice-{name}.zip")
+
+
+@app.get("/api/code/<int:cid>")
+@auth.require("dev", "admin")
 def code_get(cid):
     c = whitebox.get(cid)
     return (jsonify(c), 200) if c else (jsonify(error="Code upload not found"), 404)
 
 
 @app.delete("/api/code/<int:cid>")
-@auth.require("qa", "admin")
+@auth.require("dev", "admin")
 def code_delete(cid):
     whitebox.delete(cid)
     return jsonify(deleted=cid)
 
 
 @app.post("/api/code/<int:cid>/reanalyse")
-@auth.require()
+@auth.require("dev", "admin")
 def code_reanalyse(cid):
     return _call(whitebox.reanalyse, cid)
 
 
 @app.post("/api/code/<int:cid>/api-test")
-@auth.require()
+@auth.require("dev", "admin")
 def code_api_test(cid):
     cb = whitebox.get(cid)
     if not cb:
@@ -469,7 +488,7 @@ def code_api_test(cid):
 
 
 @app.get("/api/code/<int:cid>/coverage")
-@auth.require()
+@auth.require("dev", "admin")
 def code_route_coverage(cid):
     cb = whitebox.get(cid)
     if not cb:
@@ -478,25 +497,25 @@ def code_route_coverage(cid):
 
 
 @app.get("/api/code/<int:cid>/source")
-@auth.require()
+@auth.require("dev", "admin")
 def code_source(cid):
     return _call(lambda: {"path": request.args.get("path", ""), "text": whitebox.source(cid, request.args.get("path", ""))})
 
 
 @app.get("/api/code/<int:cid>/function")
-@auth.require()
+@auth.require("dev", "admin")
 def code_function(cid):
     return _call(whitebox.function, cid, request.args.get("id", ""))
 
 
 @app.get("/api/code/<int:cid>/suggest")
-@auth.require()
+@auth.require("dev", "admin")
 def code_suggest(cid):
     return _call(whitebox.suggest, cid, request.args.get("id", ""))
 
 
 @app.post("/api/code/<int:cid>/try")
-@auth.require()
+@auth.require("dev", "admin")
 def code_try(cid):
     """Runs a function with inputs straight away (nothing saved): the quick 'try it' table."""
     b = request.get_json(silent=True) or {}
@@ -505,7 +524,7 @@ def code_try(cid):
 
 
 @app.post("/api/code/<int:cid>/pytest")
-@auth.require()
+@auth.require("dev", "admin")
 def code_pytest(cid):
     """Runs pytest code written in Code mode (nothing saved)."""
     b = request.get_json(silent=True) or {}
@@ -517,7 +536,8 @@ def code_pytest(cid):
 @auth.require()
 def tc_list():
     a = request.args
-    return jsonify(testcases.listing(a.get("type"), a.get("status"), a.get("q"), a.get("codebase")))
+    kind = "blackbox" if request.user["role"] == "qa" else a.get("type")    # testers work from the website only
+    return jsonify(testcases.listing(kind, a.get("status"), a.get("q"), a.get("codebase")))
 
 
 @app.get("/api/dashboard")

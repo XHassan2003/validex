@@ -206,3 +206,13 @@ a.startcard:hover{border-color:var(--accent)}
 .rlist li b{display:block} .rlist li small{color:var(--muted);font-size:.8rem}
 .rlinks{display:flex;gap:6px;flex:none}
 .rlinks .btn{padding:6px 14px}
+
+/* ---------- Wizard: practice code sets ---------- */
+.wzpractice{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.wzpractice label{position:relative;display:flex;flex-direction:column;gap:3px;padding:12px 14px;background:var(--surface);border:2px solid var(--line);border-radius:var(--r);cursor:pointer}
+.wzpractice label span{color:var(--muted);font-size:.84rem}
+.wzpractice label a{font-size:.8rem;font-weight:600;margin-top:4px;align-self:flex-start}
+.wzpractice input{position:absolute;opacity:0}
+.wzpractice label:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.wzpractice label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+@media (max-width:640px){.wzpractice{grid-template-columns:1fr}}

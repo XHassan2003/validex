@@ -4,6 +4,9 @@ const ST_LABEL = {new: "New", assigned: "Assigned", in_progress: "In progress", 
 const ST_COLOR = {new: "var(--minor)", assigned: "#2563EB", in_progress: "#7C3AED", fixed: "var(--accent)", reopened: "var(--fail)", closed: "var(--pass)"};
 const isQA = () => USER && (USER.role === "qa" || USER.role === "admin");
 const isAdmin = () => USER && USER.role === "admin";
+// Everyone tests websites (black box). Testing code (white box) needs the source, so it is for developers and admins.
+const canWhite = () => USER && (USER.role === "dev" || USER.role === "admin");
+const canCase = type => !!USER && (type === "blackbox" || canWhite());
 const stPill = s => `<span class="spill" style="background:${ST_COLOR[s]}">${ST_LABEL[s] || s}</span>`;
 const ago = t => { if (!t) return ""; const d = (Date.now() - new Date(t.replace(" ", "T"))) / 1000;
   return d < 60 ? "just now" : d < 3600 ? Math.floor(d / 60) + " min ago" : d < 86400 ? Math.floor(d / 3600) + " h ago" : Math.floor(d / 86400) + " d ago"; };
@@ -29,7 +32,7 @@ themeSwitch();
 async function loadTeam() { TEAM = await api("/api/users"); return TEAM; }
 
 function gnav(active) {
-  const items = [["home", "Home"], ["dashboard", "Dashboard"], ["reports", "Reports"], ["tests", "Test cases"], ["code", "Code (white box)"], ["bugs", "Bugs"], ...(isAdmin() ? [["users", "User management"]] : [])];
+  const items = [["home", "Home"], ["dashboard", "Dashboard"], ["reports", "Reports"], ["tests", "Test cases"], ...(canWhite() ? [["code", "Code (white box)"]] : []), ["bugs", "Bugs"], ...(isAdmin() ? [["users", "User management"]] : [])];
   $("#gnav").innerHTML = items.map(([k, l]) => `<a href="#/${k}" ${active === k ? 'aria-current="page"' : ""}>${l}${k === "bugs" && USER._open ? `<span class="n">${USER._open}</span>` : ""}</a>`).join("");
 }
 
@@ -95,18 +98,18 @@ async function roleHome(st, scans, tcs, codes, here) {
   // Black-box and white-box runs in one list, newest first.
   const runs = [...scans.map(s => ({when: s.started, href: `#/scan/${s.id}`, kind: "Black box", name: s.url, score: s.status === "running" ? "…" : (s.scores || {}).overall, issues: null})),
                 ...codes.map(c => ({when: c.created || "", href: `#/code/${c.id}`, kind: "White box", name: c.name, score: null, issues: c.issues}))]
-    .filter(r => !dev || r.kind === "White box").sort((a, b) => b.when.localeCompare(a.when)).slice(0, 6);
+    .filter(r => canWhite() || r.kind === "Black box").sort((a, b) => b.when.localeCompare(a.when)).slice(0, 6);
   const card = (k, title, text, ok) => ok ? `<a class="card startcard" href="#/start/${k}"><b>${title}</b><span>${text}</span><span class="go">Start →</span></a>`
-    : `<div class="card startcard off"><b>${title}</b><span>${text}</span><small>Only testers and admins can run website tests.</small></div>`;
+    : `<div class="card startcard off"><b>${title}</b><span>${text}</span><small>Testing code needs the source code, so it is for developers and admins.</small></div>`;
   $("#main").innerHTML = `<div class="top"><div><h1>${hi}, ${esc(USER.name.split(" ")[0])}</h1><div class="sub">${esc(ROLES[USER.role])}</div></div>
     <div class="actions">${dev ? "" : `<button class="btn" onclick="bugForm({})">Report a bug</button>`}</div></div>
     <div class="grid g2 startcards" style="margin-bottom:16px">${dev
-      ? card("white", "Test my code", "Find problems in the code, test functions with your own inputs and see coverage.", true) + card("black", "Test a website", "Check a site from the outside, the way a user would.", isQA())
-      : card("black", "Test a website", "Check a site from the outside, the way a user would. UI, functional or both.", true) + card("white", "Test code", "Find problems in the code and test its functions and routes.", true)}</div>
+      ? card("white", "Test my code", "Find problems in the code, test functions with your own inputs and see coverage.", true) + card("black", "Test a website", "Check a site from the outside, the way a user would. UI, functional or both.", true)
+      : card("black", "Test a website", "Check a site from the outside, the way a user would. UI, functional or both.", true) + card("white", "Test code", "Find problems in the code and test its functions and routes.", canWhite())}</div>
     <div class="grid" style="grid-template-columns:repeat(${kpis.length},1fr);margin-bottom:16px">${kpis.map(([l, v, c]) => `<div class="kpi ${c}"><b>${v ?? 0}</b><span>${l}</span></div>`).join("")}</div>
     <div class="grid g2">
       <div class="card"><h2>${todo.title} <a href="${todo.more}" style="font-size:.8rem" ${todo.mine ? `onclick="bugFilter.mine = true"` : ""}>All bugs</a></h2>${bugRows(list.slice(0, 8)) || `<p class="empty">${todo.empty}</p>`}</div>
-      <div class="card"><h2>${dev ? "Recent code tests" : "Recent tests"}</h2><ul class="toplist">${runs.map(r => `<li style="cursor:pointer" onclick="location.hash='${r.href}'">
+      <div class="card"><h2>${canWhite() ? "Recent tests" : "Recent website tests"}</h2><ul class="toplist">${runs.map(r => `<li style="cursor:pointer" onclick="location.hash='${r.href}'">
         ${r.score !== null ? `<span class="score ${cls(r.score)}" style="min-width:34px;font-size:1.1rem">${r.score ?? "–"}</span>` : `<span class="${r.issues ? "s-bad" : "s-good"}" style="min-width:34px;font-size:.74rem;font-weight:700;line-height:1.15;text-align:center">${r.issues}<br>issue${r.issues === 1 ? "" : "s"}</span>`}
         <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><span class="tpill t-${r.kind === "Black box" ? "blackbox" : "whitebox"}">${r.kind}</span> <span class="mono">${esc(r.name)}</span></span>
         <span class="muted" style="font-size:.78rem">${esc(r.when.slice(5, 16))}</span></li>`).join("") || `<li class="empty">Nothing tested yet. Pick one of the options above to start.</li>`}</ul></div></div>`;

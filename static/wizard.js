@@ -11,8 +11,8 @@ let WZ_CASES = null;
 function startView(pref) {
   WZ_CASES = null;   // reload saved cases each time: their results change
   gnav("start");
-  const canBlack = isQA();   // the server only lets testers and admins scan websites
-  const kind = pref === "white" || !canBlack ? "white" : pref === "black" ? "black" : USER.role === "dev" ? "white" : "black";
+  const canW = canWhite();   // everyone tests websites; testing code is for developers and admins
+  const kind = !canW ? "black" : pref === "black" ? "black" : pref === "white" ? "white" : USER.role === "dev" ? "white" : "black";
   const depth = META.presets || {};
   $("#main").innerHTML = `<form class="newscan wz" id="wz" novalidate>
     <h1>Start testing</h1>
@@ -20,11 +20,12 @@ function startView(pref) {
 
     <section class="wzstep"><h2><span class="wzn">1</span>What do you want to test?</h2>
       <div class="wzpick" role="radiogroup" aria-label="Kind of testing">
-        <label class="${canBlack ? "" : "off"}"><input type="radio" name="kind" value="black" ${kind === "black" ? "checked" : ""} ${canBlack ? "" : "disabled"}>
+        <label><input type="radio" name="kind" value="black" ${kind === "black" ? "checked" : ""}>
           <b>Black box</b><span>Test a website from the outside, the way a user would. No code needed.</span>
-          ${canBlack ? "" : `<small>Only testers and admins can run website tests.</small>`}</label>
-        <label><input type="radio" name="kind" value="white" ${kind === "white" ? "checked" : ""}>
-          <b>White box</b><span>Test the code itself: functions, routes, coverage and code problems.</span></label>
+          </label>
+        <label class="${canW ? "" : "off"}"><input type="radio" name="kind" value="white" ${kind === "white" ? "checked" : ""} ${canW ? "" : "disabled"}>
+          <b>White box</b><span>Test the code itself: functions, routes, coverage and code problems.</span>
+          ${canW ? "" : `<small>Testing code needs the source code, so it is for developers and admins.</small>`}</label>
       </div></section>
 
     <section class="wzstep" data-for="black"><h2><span class="wzn">2</span>Which website, and what kind of test?</h2>
@@ -41,10 +42,14 @@ function startView(pref) {
       <div class="seg wzseg" role="radiogroup" aria-label="Where the code is">
         <label><input type="radio" name="src" value="path" checked>Folder on this computer</label>
         <label><input type="radio" name="src" value="file">Upload a file</label>
-        <label><input type="radio" name="src" value="demo">Practice app</label></div>
+        <label><input type="radio" name="src" value="demo">Practice code</label></div>
       <div data-src="path"><label class="lbl" for="wpath">Path</label><input id="wpath" class="mono" placeholder="C:\\Users\\you\\projects\\my_app"></div>
       <div data-src="file" hidden><label class="lbl" for="wfile">A .zip of the project, or one .py / .js / .html file</label><input type="file" id="wfile" accept=".zip,.py,.js,.html,.htm,.ts"></div>
-      <div data-src="demo" hidden><p class="what">Tests the code of the practice library app that Validex serves at /demo.</p></div>
+      <div data-src="demo" hidden><div class="wzpractice" role="radiogroup" aria-label="Practice code set">
+          <label><input type="radio" name="practice" value="shop" checked><b>Corner Shop</b><span>Plain Python functions with deliberate bugs: boundary values, branches, loops, code review. Best for learning white box.</span>
+            <a href="/api/practice/shop.zip">Download it (includes the answer key)</a></label>
+          <label><input type="radio" name="practice" value="library"><b>Greenfield Library</b><span>A small web app, also served at /demo, so you can test the same app both ways: functions, routes and API tests.</span>
+            <a href="/api/practice/library.zip">Download it</a></label></div></div>
     </section>
 
     <section class="wzstep"><h2><span class="wzn">3</span>Anything specific to test?</h2>
@@ -170,7 +175,7 @@ async function wzWhite(val) {
     return;
   }
   const fd = new FormData(), src = val("src");
-  if (src === "demo") fd.append("demo", "1");
+  if (src === "demo") fd.append("demo", val("practice") || "shop");
   else if (src === "path") { const p = $("#wpath").value.trim(); if (!p) { $("#werr").textContent = "Enter the folder or file path."; return; } fd.append("path", p); }
   else { const f = $("#wfile").files[0]; if (!f) { $("#werr").textContent = "Choose a file first."; return; } fd.append("file", f); }
   let runs = null;

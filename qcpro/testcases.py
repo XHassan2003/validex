@@ -100,9 +100,15 @@ def _check(d, existing=None):
             raise ValueError("Write at least one pytest function (def test_…).")
 
 
+def _may(user, type_, verb="write"):
+    """Black-box cases test the website, so every role may write and run them.
+    White-box and code cases need the source code, so only developers and admins may."""
+    if type_ in ("whitebox", "code") and user["role"] not in ("dev", "admin"):
+        raise Denied(f"Only developers and admins can {verb} white-box and code test cases.")
+
+
 def create(user, data):
-    if user["role"] not in ("qa", "admin"):
-        raise Denied("Only Tester or Admin users can write test cases.")
+    _may(user, data.get("type") or "blackbox")
     d = _clean(data)
     d.setdefault("type", "blackbox")
     d.setdefault("priority", "medium")
@@ -116,11 +122,11 @@ def create(user, data):
 
 
 def update(user, tid, data):
-    if user["role"] not in ("qa", "admin"):
-        raise Denied("Only Tester or Admin users can edit test cases.")
     old = db.q("SELECT * FROM test_cases WHERE id=?", (tid,), one=True)
     if not old:
         raise ValueError("Test case not found.")
+    _may(user, old["type"], "edit")
+    _may(user, data.get("type") or old["type"], "edit")
     d = _clean(data)
     _check(d, old)
     d["updated"] = now()
@@ -129,8 +135,9 @@ def update(user, tid, data):
 
 
 def delete(user, tid):
-    if user["role"] not in ("qa", "admin"):
-        raise Denied("Only Tester or Admin users can delete test cases.")
+    old = db.q("SELECT type FROM test_cases WHERE id=?", (tid,), one=True)
+    if old:
+        _may(user, old["type"], "delete")
     db.x("DELETE FROM test_runs WHERE case_id=?", (tid,))
     db.x("DELETE FROM test_cases WHERE id=?", (tid,))
 
@@ -181,9 +188,7 @@ def import_file(user, content, filename, defaults=None):
        black box  case_id,title,action,target,value          (one row per step, same case_id = same case)
        white box  case_id,title,function,inputs,expected     (function as module:name or just name)
        either     + optional priority, module, description"""
-    if user["role"] not in ("qa", "admin"):
-        raise Denied("Only Tester or Admin users can upload test cases.")
-    defaults = defaults or {}
+    defaults = defaults or {}             # each row is checked by create(): testers can upload black-box rows only
     content = content.lstrip("﻿")
     made, problems = [], []
     first = content.splitlines()[0].lower() if content.strip() else ""
@@ -237,6 +242,8 @@ def run(user, ids, default_base=""):
     cases = [c for c in (get(i) for i in ids) if c]
     if not cases:
         raise ValueError("Pick at least one test case to run.")
+    for c in cases:
+        _may(user, c["type"], "run")
     out = []
     # white box: group by function so each function runs once with all its inputs (one coverage report)
     groups = {}

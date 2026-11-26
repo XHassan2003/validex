@@ -1,0 +1,29 @@
+case_id,title,function,inputs,expected,priority
+CS-01,Local parcel under 5 kg,shipping_cost,"2, 'local'",150,medium
+CS-02,Local parcel of exactly 5 kg (boundary),shipping_cost,"5, 'local'",150,high
+CS-03,National parcel of exactly 5 kg (boundary),shipping_cost,"5, 'national'",300,high
+CS-04,Weight of 0 is rejected,shipping_cost,"0, 'local'",raises ValueError,medium
+CS-05,Unknown zone is rejected,shipping_cost,"3, 'moon'",raises ValueError,low
+CS-06,SAVE10 on exactly 1000 (boundary),apply_coupon,"1000, 'SAVE10'",900,high
+CS-07,SAVE10 below 1000 gives no discount,apply_coupon,"999, 'SAVE10'",999,medium
+CS-08,Coupon codes ignore case,apply_coupon,"1500, 'save10'",1350,medium
+CS-09,FLAT200 never goes below 0,apply_coupon,"150, 'FLAT200'",0,medium
+CS-10,Two different items are both counted,order_total,"[(100, 2), (50, 1)]",250,high
+CS-11,Empty order costs nothing,order_total,[],0,low
+CS-12,Members get 5% off,order_total,"[(200, 1)], True",190,medium
+CS-13,Sindh tax is 13%,sales_tax,"100, 'Sindh'",13,medium
+CS-14,Unknown province is rejected,sales_tax,"100, 'Gilgit'",raises ValueError,high
+CS-15,Bill split between 4,split_bill,"100, 4",25,low
+CS-16,Splitting between 0 people is rejected,split_bill,"100, 0",raises ValueError,high
+CS-17,Gold first order on a weekend,loyalty_points,"1500, 'gold', True, True",176,medium
+CS-18,Plain order earns base points only,loyalty_points,"250, 'none'",2,low
+CS-19,Find an item that is not first in the list,find_item,"[{'sku': 'A1'}, {'sku': 'B2'}], 'b2'",{'sku': 'B2'},high
+CS-20,Reserving 0 items is rejected,reserve,"10, 0",raises ValueError,high
+CS-21,Reserving more than the stock is rejected,reserve,"3, 5",raises ValueError,medium
+CS-22,Stock equal to the reorder level needs restocking,needs_restock,10,True,medium
+CS-23,Text that is not a number is rejected,parse_quantity,'abc',raises ValueError,high
+CS-24,Price text that is not a number is rejected,safe_price,'abc',raises ValueError,medium
+CS-25,An 8-character password can be strong (boundary),is_strong_password,'Abcdefg1',True,high
+CS-26,Usernames with spaces are rejected,username_ok,'john smith',False,low
+CS-27,Age 60 gets the senior discount (boundary),age_discount,60,30,medium
+CS-28,Spending exactly 5000 makes you silver (boundary),member_level,5000,'silver',high
