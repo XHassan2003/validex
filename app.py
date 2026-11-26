@@ -6,11 +6,12 @@ Validex - black-box (website) and white-box (code) testing portal with test case
 import os
 import re
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from flask import Flask, Response, abort, jsonify, redirect, request, send_file, send_from_directory
 
 from qcpro import apitest, auth, bug_report, bugs, codegen, db, report, req_report, scanner, testcase_report, testcases, verdicts, views, whitebox
+from qcpro import code_report, summary_report
 from qcpro import dashboard as quality
 from qcpro import requirements as reqmod
 from qcpro.rules import CATEGORY_LABEL, R
@@ -619,6 +620,41 @@ def tc_report_pdf():
     out = db.DATA / "testcase-report.pdf"
     testcase_report.pdf(out)
     return send_file(out, as_attachment=True, download_name="validex-test-case-report.pdf")
+
+
+@app.get("/api/summary-report")
+@auth.require()
+def summary_report_html():
+    return summary_report.build()
+
+
+@app.get("/api/summary-report.pdf")
+@auth.require()
+def summary_report_pdf():
+    out = db.DATA / "summary-report.pdf"
+    summary_report.pdf(out)
+    return send_file(out, as_attachment=True, download_name=f"validex-summary-{datetime.now():%Y-%m-%d}.pdf")
+
+
+@app.get("/api/code/<int:cid>/report")
+@auth.require()
+def code_report_html(cid):
+    if not whitebox.get(cid):
+        abort(404)
+    return code_report.build(cid)
+
+
+@app.get("/api/code/<int:cid>/report.pdf")
+@auth.require()
+def code_report_pdf(cid):
+    cb = whitebox.get(cid)
+    if not cb:
+        abort(404)
+    out = db.DATA / "code" / f"report-{cid}.pdf"
+    out.parent.mkdir(exist_ok=True)
+    code_report.pdf(cid, out)
+    safe = "".join(ch if ch.isalnum() else "-" for ch in cb["name"]).strip("-")[:40] or "code"
+    return send_file(out, as_attachment=True, download_name=f"validex-code-{safe}-{cid}.pdf")
 
 
 # ---------------- practice web app with deliberate bugs (demo_code/), served at /demo

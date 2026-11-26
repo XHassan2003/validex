@@ -195,3 +195,14 @@ a.startcard:hover{border-color:var(--accent)}
 .wzcl label:hover{background:var(--sunk)}
 .wzcl label span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wzcl input{accent-color:var(--accent)}
+
+/* ---------- Reports page ---------- */
+.rsec{margin-bottom:14px}
+.rsec h2{display:flex;align-items:center;gap:10px;justify-content:flex-start}
+.rsec .rn{width:26px;height:26px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-size:.8rem;font-weight:800;flex:none}
+.rsec > p{margin:-4px 0 10px;font-size:.88rem}
+.rlist{list-style:none;margin:0;padding:0}
+.rlist li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.rlist li b{display:block} .rlist li small{color:var(--muted);font-size:.8rem}
+.rlinks{display:flex;gap:6px;flex:none}
+.rlinks .btn{padding:6px 14px}

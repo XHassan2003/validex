@@ -62,3 +62,30 @@ async function dashboardView() {
       <div class="card"><h2>Most common code problems</h2><ul class="toplist">${d.code_problems.map(p => `<li><span class="pill ${p.severity}">${p.severity}</span><b>${esc(p.title)}</b>
         <span class="muted">${p.count}×</span></li>`).join("") || `<li class="empty">No code problems found.</li>`}</ul></div></div>`;
 }
+
+// ------------------------------------------------------------------ reports: every report in one place, in the same order as the summary report
+async function reportsView() {
+  gnav("reports");
+  const here = location.hash;
+  const d = await api("/api/dashboard");
+  if (location.hash !== here) return;
+  const links = (html, pdf) => `<span class="rlinks"><a class="btn" href="${html}" target="_blank" rel="noopener">Open</a><a class="btn primary" href="${pdf}">PDF</a></span>`;
+  const row = (title, sub, html, pdf) => `<li><div><b>${title}</b><small>${sub}</small></div>${links(html, pdf)}</li>`;
+  const section = (n, h, about, items, empty) => `<section class="card rsec"><h2><span class="rn">${n}</span>${h}</h2><p class="muted">${about}</p>
+    ${items.length ? `<ul class="rlist">${items.join("")}</ul>` : `<p class="empty">${empty}</p>`}</section>`;
+  $("#main").innerHTML = `<div class="top"><div><h1>Reports</h1><div class="sub">Every report follows the same structure: summary and verdict, scope, results, findings with how to fix them, recommendations, appendix.</div></div>
+    <div class="actions"><a class="btn" href="#/dashboard">Dashboard</a></div></div>
+    ${section(1, "Summary report", "The whole picture for managers and clients: every website, code project, test case and bug, with a verdict and what to do next.",
+      [row("Summary report", `${d.totals.websites} websites · ${d.totals.code_projects} code projects · ${d.totals.test_cases} test cases · ${d.totals.open_bugs} open bugs`, "/api/summary-report", "/api/summary-report.pdf")], "")}
+    ${section(2, "Website reports <small>black box</small>", "One per website, from its latest scan. Older scans have reports too: open the scan and use the buttons at the top.",
+      d.websites.flatMap(w => [row(`${esc(w.host)} · quality report`, `Score ${w.overall ?? "–"} · ${w.issues} problems · ${esc(w.started.slice(0, 16))}`, `/api/scans/${w.id}/report`, `/api/scans/${w.id}/report.pdf`),
+        ...(w.focused ? [row(`${esc(w.host)} · requirements report`, "Each requirement with its verdict and evidence", `/api/scans/${w.id}/requirements-report`, `/api/scans/${w.id}/requirements-report.pdf`)] : [])]),
+      `No website tested yet. <a href="#/start/black">Test a website</a>.`)}
+    ${section(3, "Code reports <small>white box</small>", "One per code project, from its latest upload: problems with how to fix them, complexity, test cases, coverage and API tests.",
+      d.code.map(c => row(`${esc(c.name)} · code report`, `${c.issues} problems · ${c.functions} functions · ${esc((c.created || "").slice(0, 16))}`, `/api/code/${c.id}/report`, `/api/code/${c.id}/report.pdf`)),
+      `No code tested yet. <a href="#/start/white">Test code</a>.`)}
+    ${section(4, "Test case report", "Every saved test case with its last result, plus white-box coverage per function.",
+      [row("Test case report", `${d.testcases.total} cases · pass rate ${d.testcases.pass_rate ?? "–"}%`, "/api/testcase-report", "/api/testcase-report.pdf")], "")}
+    ${section(5, "Bug report", "Every bug with its status, severity, who it is with and its history.",
+      [row("Bug report", `${d.bugs.total} bugs · ${d.bugs.open} open`, "/api/bug-report", "/api/bug-report.pdf")], "")}`;
+}
