@@ -31,10 +31,12 @@ async function route() {
   closeDrawer();
   const [, a, id, tab] = location.hash.split("/");
   if (!a) { location.hash = "#/home"; return; }
-  if (["home", "start", "bugs", "bug", "users", "code", "tests", "test"].includes(a) || (a === "new" && !isQA())) {
+  if (["home", "start", "dashboard", "reports", "bugs", "bug", "users", "code", "tests", "test"].includes(a) || (a === "new" && !isQA())) {
     S = null; recent();
     if (a === "code") return !id ? codeList() : tab === "fn" ? fnLab(id, decodeURIComponent(location.hash.split("/").slice(4).join("/"))) : codeView(id, tab || "functions");
     if (a === "start") return startView(id);
+    if (a === "dashboard") return dashboardView();
+    if (a === "reports") return reportsView();
     if (a === "tests") return testsView();
     if (a === "test") return testView(id);
     return a === "bugs" ? bugsView() : a === "bug" ? bugView(id) : a === "users" ? usersView() : home();

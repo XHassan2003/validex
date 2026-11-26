@@ -29,7 +29,7 @@ themeSwitch();
 async function loadTeam() { TEAM = await api("/api/users"); return TEAM; }
 
 function gnav(active) {
-  const items = [["home", "Home"], ["tests", "Test cases"], ["code", "Code (white box)"], ["bugs", "Bugs"], ...(isAdmin() ? [["users", "User management"]] : [])];
+  const items = [["home", "Home"], ["dashboard", "Dashboard"], ["tests", "Test cases"], ["code", "Code (white box)"], ["bugs", "Bugs"], ...(isAdmin() ? [["users", "User management"]] : [])];
   $("#gnav").innerHTML = items.map(([k, l]) => `<a href="#/${k}" ${active === k ? 'aria-current="page"' : ""}>${l}${k === "bugs" && USER._open ? `<span class="n">${USER._open}</span>` : ""}</a>`).join("");
 }
 

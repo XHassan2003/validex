@@ -11,6 +11,7 @@ from datetime import timedelta
 from flask import Flask, Response, abort, jsonify, redirect, request, send_file, send_from_directory
 
 from qcpro import apitest, auth, bug_report, bugs, codegen, db, report, req_report, scanner, testcase_report, testcases, verdicts, views, whitebox
+from qcpro import dashboard as quality
 from qcpro import requirements as reqmod
 from qcpro.rules import CATEGORY_LABEL, R
 
@@ -516,6 +517,12 @@ def code_pytest(cid):
 def tc_list():
     a = request.args
     return jsonify(testcases.listing(a.get("type"), a.get("status"), a.get("q"), a.get("codebase")))
+
+
+@app.get("/api/dashboard")
+@auth.require()
+def dashboard_data():
+    return jsonify(quality.data())
 
 
 @app.get("/api/testcases/stats")
