@@ -39,6 +39,7 @@ async function home() {
   const [d, scans, tcs, codes] = await Promise.all([api("/api/me"), api("/api/scans"), api("/api/testcases/stats"), api("/api/code")]);
   if (location.hash !== here) return;   // the user moved on while this was loading
   const st = d.stats; USER._open = st.open; gnav("home");
+  if (USER.role !== "admin") return roleHome(st, scans, tcs, codes, here);   // testers and developers get a short home; admins keep the team dashboard
   const mine = st.mine || {};
   const hour = new Date().getHours(), hi = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   const bs = st.by_status, total = st.total || 0;
@@ -55,7 +56,7 @@ async function home() {
   if (location.hash !== here) return;
   const maxP = Math.max(1, ...st.people.map(p => p.open + p.fixed + p.closed));
   const sevMax = Math.max(1, ...Object.values(st.by_severity));
-  $("#main").innerHTML = `<div class="top"><div><h1>${hi}, ${esc(USER.name.split(" ")[0])}</h1><div class="sub">${esc(ROLES[USER.role])} dashboard</div></div>
+  $("#main").innerHTML = `<div class="top"><div><h1>${hi}, ${esc(USER.name.split(" ")[0])}</h1><div class="sub">Team overview</div></div>
     <div class="actions">${isQA() ? `<button class="btn" onclick="bugForm({})">Report a bug</button><a class="btn primary" href="#/start">Start testing</a>` : `<a class="btn" href="#/bugs" onclick="bugFilter.mine = true">My bugs</a><a class="btn primary" href="#/start">Start testing</a>`}</div></div>
     <div class="grid" style="grid-template-columns:repeat(${kpis.length},1fr);margin-bottom:16px">${kpis.map(([l, v, c]) => `<div class="kpi ${c}"><b>${v ?? 0}</b><span>${l}</span></div>`).join("")}</div>
     <div class="grid g4" style="margin-bottom:16px">${[["tests", "Test cases", tcs.total, `${tcs.by_status.pass} passed · ${tcs.by_status.fail} failed · ${tcs.by_status.not_run} not run`],
@@ -81,6 +82,36 @@ async function home() {
         <span class="score ${cls((s.scores || {}).overall)}" style="min-width:34px;font-size:1.1rem">${(s.scores || {}).overall ?? "–"}</span><span class="mono" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(s.url)}</span>
         <span class="muted" style="font-size:.78rem">${esc(s.started.slice(5, 16))}</span></li>`).join("") || `<li class="empty">No scans yet.</li>`}</ul></div></div>`;
 }
+// ------------------------------------------------------------------ short home for testers and developers
+async function roleHome(st, scans, tcs, codes, here) {
+  const dev = USER.role === "dev", mine = st.mine || {}, bs = st.by_status || {};
+  const hour = new Date().getHours(), hi = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const todo = dev ? {title: "My open bugs", q: "/api/bugs?mine=1&status=open", empty: "Nothing assigned to you right now.", more: "#/bugs", mine: true}
+                   : {title: "Fixed bugs to re-test", q: "/api/bugs?status=fixed", empty: "No fixes waiting for you to re-test.", more: "#/bugs", mine: false};
+  const list = await api(todo.q);
+  if (location.hash !== here) return;
+  const kpis = dev ? [["Assigned to me", mine.assigned, "fail"], ["Reopened", bs.reopened, "warn"], ["Fixed, waiting for a tester", mine.fixed, "pass"]]
+                   : [["Open bugs", st.open, "fail"], ["Waiting for your re-test", bs.fixed, "warn"], ["Test pass rate", tcs.pass_rate == null ? "–" : tcs.pass_rate + "%", "pass"]];
+  // Black-box and white-box runs in one list, newest first.
+  const runs = [...scans.map(s => ({when: s.started, href: `#/scan/${s.id}`, kind: "Black box", name: s.url, score: s.status === "running" ? "…" : (s.scores || {}).overall, issues: null})),
+                ...codes.map(c => ({when: c.created || "", href: `#/code/${c.id}`, kind: "White box", name: c.name, score: null, issues: c.issues}))]
+    .filter(r => !dev || r.kind === "White box").sort((a, b) => b.when.localeCompare(a.when)).slice(0, 6);
+  const card = (k, title, text, ok) => ok ? `<a class="card startcard" href="#/start/${k}"><b>${title}</b><span>${text}</span><span class="go">Start →</span></a>`
+    : `<div class="card startcard off"><b>${title}</b><span>${text}</span><small>Only testers and admins can run website tests.</small></div>`;
+  $("#main").innerHTML = `<div class="top"><div><h1>${hi}, ${esc(USER.name.split(" ")[0])}</h1><div class="sub">${esc(ROLES[USER.role])}</div></div>
+    <div class="actions">${dev ? "" : `<button class="btn" onclick="bugForm({})">Report a bug</button>`}</div></div>
+    <div class="grid g2 startcards" style="margin-bottom:16px">${dev
+      ? card("white", "Test my code", "Find problems in the code, test functions with your own inputs and see coverage.", true) + card("black", "Test a website", "Check a site from the outside, the way a user would.", isQA())
+      : card("black", "Test a website", "Check a site from the outside, the way a user would. UI, functional or both.", true) + card("white", "Test code", "Find problems in the code and test its functions and routes.", true)}</div>
+    <div class="grid" style="grid-template-columns:repeat(${kpis.length},1fr);margin-bottom:16px">${kpis.map(([l, v, c]) => `<div class="kpi ${c}"><b>${v ?? 0}</b><span>${l}</span></div>`).join("")}</div>
+    <div class="grid g2">
+      <div class="card"><h2>${todo.title} <a href="${todo.more}" style="font-size:.8rem" ${todo.mine ? `onclick="bugFilter.mine = true"` : ""}>All bugs</a></h2>${bugRows(list.slice(0, 8)) || `<p class="empty">${todo.empty}</p>`}</div>
+      <div class="card"><h2>${dev ? "Recent code tests" : "Recent tests"}</h2><ul class="toplist">${runs.map(r => `<li style="cursor:pointer" onclick="location.hash='${r.href}'">
+        ${r.score !== null ? `<span class="score ${cls(r.score)}" style="min-width:34px;font-size:1.1rem">${r.score ?? "–"}</span>` : `<span class="${r.issues ? "s-bad" : "s-good"}" style="min-width:34px;font-size:.74rem;font-weight:700;line-height:1.15;text-align:center">${r.issues}<br>issue${r.issues === 1 ? "" : "s"}</span>`}
+        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><span class="tpill t-${r.kind === "Black box" ? "blackbox" : "whitebox"}">${r.kind}</span> <span class="mono">${esc(r.name)}</span></span>
+        <span class="muted" style="font-size:.78rem">${esc(r.when.slice(5, 16))}</span></li>`).join("") || `<li class="empty">Nothing tested yet. Pick one of the options above to start.</li>`}</ul></div></div>`;
+}
+
 function activityText(e) {
   if (e.kind === "created") return "reported";
   if (e.kind === "assigned") return "assigned";

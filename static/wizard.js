@@ -7,10 +7,10 @@ const WZ_EXPLAIN = {
   both: "Everything: how it looks and whether it works.",
 };
 
-function startView() {
+function startView(pref) {
   gnav("start");
   const canBlack = isQA();   // the server only lets testers and admins scan websites
-  const kind = canBlack && USER.role !== "dev" ? "black" : "white";
+  const kind = pref === "white" || !canBlack ? "white" : pref === "black" ? "black" : USER.role === "dev" ? "white" : "black";
   const depth = META.presets || {};
   $("#main").innerHTML = `<form class="newscan wz" id="wz" novalidate>
     <h1>Start testing</h1>
@@ -144,4 +144,4 @@ async function wzWhite(val) {
 }
 
 // Clicking "Start testing" while already on the wizard starts it fresh.
-document.getElementById("newscan").addEventListener("click", () => { if (location.hash === "#/start") startView(); });
+document.getElementById("newscan").addEventListener("click", () => { if (location.hash.startsWith("#/start")) { location.hash = "#/start"; startView(); } });

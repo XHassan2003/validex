@@ -34,7 +34,7 @@ async function route() {
   if (["home", "start", "bugs", "bug", "users", "code", "tests", "test"].includes(a) || (a === "new" && !isQA())) {
     S = null; recent();
     if (a === "code") return !id ? codeList() : tab === "fn" ? fnLab(id, decodeURIComponent(location.hash.split("/").slice(4).join("/"))) : codeView(id, tab || "functions");
-    if (a === "start") return startView();
+    if (a === "start") return startView(id);
     if (a === "tests") return testsView();
     if (a === "test") return testView(id);
     return a === "bugs" ? bugsView() : a === "bug" ? bugView(id) : a === "users" ? usersView() : home();

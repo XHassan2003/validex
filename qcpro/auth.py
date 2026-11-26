@@ -17,7 +17,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from . import db
 
-ROLES = {"admin": "Admin", "qa": "QA", "dev": "Developer"}
+ROLES = {"admin": "Admin", "qa": "Tester", "dev": "Developer"}
 
 db._conn.executescript("""
 CREATE TABLE IF NOT EXISTS users (

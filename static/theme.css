@@ -178,3 +178,12 @@ dialog.bugdlg::backdrop{background:rgba(11,18,32,.55)}
 .rtabs .n{font-size:.72rem;font-weight:700;padding:1px 7px;border-radius:999px;background:var(--sunk);color:var(--muted)}
 .rtabs a[aria-current=page] .n{background:var(--accent-soft);color:var(--accent)}
 a.fchip{text-decoration:none;color:var(--ink)}
+
+/* ---------- Role home: start cards ---------- */
+.startcard{display:flex;flex-direction:column;gap:6px;text-decoration:none;color:var(--ink);border:2px solid var(--line);transition:border-color .15s}
+.startcard b{font-size:1.15rem}
+.startcard span{color:var(--muted);font-size:.9rem}
+.startcard .go{color:var(--accent);font-weight:700;margin-top:6px}
+a.startcard:hover{border-color:var(--accent)}
+.startcard.off{opacity:.55}
+.startcard small{color:var(--warn);font-weight:600;font-size:.8rem}
