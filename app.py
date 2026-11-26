@@ -543,7 +543,12 @@ def tc_list():
 @app.get("/api/dashboard")
 @auth.require()
 def dashboard_data():
-    return jsonify(quality.data())
+    return jsonify(quality.data(request.args.get("site"), _practice_base()))
+
+
+def _practice_base():
+    """Where black-box test cases without their own address run: the practice site."""
+    return request.host_url.rstrip("/") + "/demo/"
 
 
 @app.get("/api/testcases/stats")
@@ -645,15 +650,17 @@ def tc_report_pdf():
 @app.get("/api/summary-report")
 @auth.require()
 def summary_report_html():
-    return summary_report.build()
+    return summary_report.build(request.args.get("site"), _practice_base())
 
 
 @app.get("/api/summary-report.pdf")
 @auth.require()
 def summary_report_pdf():
+    site = request.args.get("site")
     out = db.DATA / "summary-report.pdf"
-    summary_report.pdf(out)
-    return send_file(out, as_attachment=True, download_name=f"validex-summary-{datetime.now():%Y-%m-%d}.pdf")
+    summary_report.pdf(out, site, _practice_base())
+    label = "".join(ch if ch.isalnum() else "-" for ch in site).strip("-") if site else "all-websites"
+    return send_file(out, as_attachment=True, download_name=f"validex-summary-{label}-{datetime.now():%Y-%m-%d}.pdf")
 
 
 @app.get("/api/code/<int:cid>/report")

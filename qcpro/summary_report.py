@@ -1,4 +1,5 @@
 """Summary report: the whole picture in one document, built from the same numbers as the Dashboard.
+For all websites, or for one website (its scans, its test cases and its bugs only).
 
 1 Summary · 2 Scope · 3 Websites (black box) · 4 Code (white box) · 5 Test cases · 6 Bugs · 7 Recommendations · 8 Appendix
 """
@@ -39,7 +40,7 @@ def recommendations(d):
     focused = [w for w in d["websites"] if w["focused"]]
     if focused:
         recs.append(f"{len(focused)} website{'s were' if len(focused) != 1 else ' was'} last tested for specific requirements only. Run a full test to score {'them' if len(focused) != 1 else 'it'} on everything.")
-    if not t["code_projects"]:
+    if not t["code_projects"] and not d["site"]:
         recs.append("No code has been tested. Run a white-box test to find problems a website test can't see.")
     if not t["websites"]:
         recs.append("No website has been tested. Run a black-box test to check what users actually see.")
@@ -48,8 +49,9 @@ def recommendations(d):
     return "<ol class=recs>" + "".join(f"<li>{r}</li>" for r in recs) + "</ol>"
 
 
-def build():
-    d = dashboard.data()
+def build(site=None, default_base=""):
+    d = dashboard.data(site, default_base)
+    site = d["site"]
     t, tc, b = d["totals"], d["testcases"], d["bugs"]
     title, text, color = overall_verdict(d)
 
@@ -63,15 +65,18 @@ def build():
     ]) + K.table(["Severity", "Websites", "Code", "Total"], [
         [sev(s), str(sum(w["severity"][s] for w in d["websites"])), str(sum(c["severity"][s] for c in d["code"])), f"<b>{t['severity'][s]}</b>"] for s in SEVERITIES])
 
-    scope = (f"<p>This report covers the latest test of each website and each code project, every saved test case and every bug in Validex.</p>"
+    intro = (f"<p>This report covers one website, <b>{e(site)}</b>: its scans, the black-box test cases that run against it and the bugs found on it. "
+             f"Other websites and code projects are left out.</p>") if site else \
+        "<p>This report covers the latest test of each website and each code project, every saved test case and every bug in Validex.</p>"
+    scope = (intro
              + K.table(["What", "Count", "Notes"], [
                  ["Websites (black box)", str(t["websites"]), e(f"{t['scans']} scans in total")],
                  ["Code projects (white box)", str(t["code_projects"]), e(f"{sum(c['functions'] for c in d['code'])} functions, {sum(c['lines'] for c in d['code'])} lines")],
-                 ["Test cases", str(tc["total"]), e(f"{t['case_runs']} runs in total, {tc['runs_week']} this week")],
+                 ["Test cases", str(tc["total"]), e(f"{t['case_runs']} runs in total")],
                  ["Bugs", str(b["total"]), e(f"{b['open']} open")]]))
 
     web = K.table(["Website", "Test", "Score", "Change", "Tests passed", "Critical", "Serious", "Moderate", "Minor", "Last tested"], [
-        [f"<b>{e(w['host'])}</b><div class='small muted'>{e(w['url'])}</div>", e(MODE.get(w["mode"], w["mode"]) + (" · focused" if w["focused"] else "")),
+        [f"<b>{e(w['site'])}</b><div class='small muted'>{e(w['url'])}</div>", e(MODE.get(w["mode"], w["mode"]) + (" · focused" if w["focused"] else "")),
          f"<b>{w['overall']}</b> {e(w['grade'] or '')}", ("±0" if w["previous"] == w["overall"] else f"{w['overall'] - w['previous']:+d}") if w["previous"] is not None else "first",
          f"{w['passed']}/{w['tests']}", *[str(w["severity"][s]) for s in SEVERITIES], e(w["started"][:16])] for w in d["websites"]],
         "No website has been tested yet.")
@@ -81,7 +86,8 @@ def build():
 
     code = K.table(["Project", "Files", "Lines", "Functions", "Routes", "Avg / max complexity", "Critical", "Serious", "Moderate", "Minor", "Last tested"], [
         [f"<b>{e(c['name'])}</b>", str(c["files"]), str(c["lines"]), str(c["functions"]), str(c["routes"]), f"{c['avg_complexity'] or '–'} / {c['max_complexity'] or '–'}",
-         *[str(c["severity"][s]) for s in SEVERITIES], e(c["created"][:16])] for c in d["code"]], "No code has been tested yet.")
+         *[str(c["severity"][s]) for s in SEVERITIES], e(c["created"][:16])] for c in d["code"]],
+        "Code projects aren't tied to a website, so they are in the all-websites report." if site else "No code has been tested yet.")
     if d["code_problems"]:
         code += "<h3>Most common code problems</h3>" + K.table(["Severity", "Problem", "Found"], [
             [sev(p["severity"]), e(p["title"]), f"{p['count']}×"] for p in d["code_problems"]])
@@ -107,11 +113,17 @@ def build():
                   "<li><b>Test case pass rate</b> is passed cases divided by cases that have been run.</li></ul>"
                   "<h3>More detail</h3><p>Each website scan, code project, the test cases and the bugs have their own report on the Reports page in Validex.</p>")
 
-    return K.page("Summary report", "Every website, code project, test case and bug in one place",
-                  [("Websites", t["websites"]), ("Code projects", t["code_projects"]), ("Test cases", tc["total"])],
-                  [("Summary", summary), ("Scope", scope), ("Websites (black box)", web), ("Code (white box)", code),
+    if site:
+        w = d["websites"][0]
+        hist = [p for s in d["trend"] for p in s["points"]]
+        web += ("<h3>Score over time</h3>" + K.table(["Scan", "Score"], [[e(p["started"][:16]), f"{K.bar(p['overall'])} <b>{p['overall']}</b>"] for p in hist[-12:]])
+                + "<h3>Category scores (latest scan)</h3>" + K.table(["Category", "Score"], [[e(k), f"{K.bar(v)} <b>{v}</b>"] for k, v in w["categories"].items()]))
+    meta = [("Website", site), ("Scans", t["scans"]), ("Test cases", tc["total"])] if site else            [("Websites", t["websites"]), ("Code projects", t["code_projects"]), ("Test cases", tc["total"])]
+    return K.page(f"Summary report: {site}" if site else "Summary report",
+                  "One website: its scans, test cases and bugs" if site else "Every website, code project, test case and bug in one place", meta,
+                  [("Summary", summary), ("Scope", scope), ("Website (black box)" if site else "Websites (black box)", web), ("Code (white box)", code),
                    ("Test cases", cases), ("Bugs", bugs), ("Recommendations", recommendations(d)), ("Appendix", appendix)])
 
 
-def pdf(out_path):
-    return K.pdf(build(), out_path)
+def pdf(out_path, site=None, default_base=""):
+    return K.pdf(build(site, default_base), out_path)

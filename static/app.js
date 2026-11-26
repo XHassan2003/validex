@@ -36,7 +36,7 @@ async function route() {
     S = null; recent();
     if (a === "code") return !id ? codeList() : tab === "fn" ? fnLab(id, decodeURIComponent(location.hash.split("/").slice(4).join("/"))) : codeView(id, tab || "functions");
     if (a === "start") return startView(id);
-    if (a === "dashboard") return dashboardView();
+    if (a === "dashboard") return dashboardView(id);
     if (a === "reports") return reportsView();
     if (a === "tests") return testsView();
     if (a === "test") return testView(id);
@@ -73,7 +73,7 @@ async function recent() {
   $("#recent").innerHTML = list.slice(0, 12).map(s => {
     const g = s.status === "running" ? "…" : s.status === "error" && !s.scores ? "!" : (s.scores || {}).grade || "–";
     return `<li><a href="#/scan/${s.id}" aria-current="${S && S.id === s.id}"><span class="g" style="background:${gradeColor(g)}">${g}</span>
-      <span class="h">${esc(s.host)}</span><span class="t">${esc(s.started.slice(5, 16))} · ${({ui: "UI", functional: "Functional", both: "UI + Functional"})[s.mode]}</span></a></li>`;
+      <span class="h">${esc(s.site)}</span><span class="t">${esc(s.started.slice(5, 16))} · ${({ui: "UI", functional: "Functional", both: "UI + Functional"})[s.mode]}</span></a></li>`;
   }).join("") || `<li class="t" style="padding:6px 8px">No scans yet</li>`;
 }
 
@@ -274,7 +274,7 @@ async function overview() {
   <div class="grid g2" style="margin-top:16px">
     <div class="card"><h2>Slowest pages <small>full load time</small></h2>${slow.length ? `<div class="hbars">${slow.map(p => `<span class="p" title="${esc(p.path)}">${esc(p.path)}</span>
       <div class="track"><i style="width:${100 * p.load_ms / maxLoad}%;background:${p.load_ms > 6000 ? "var(--fail)" : p.load_ms > 3000 ? "var(--warn)" : "var(--c-performance)"}"></i></div><span class="v">${ms(p.load_ms)}</span>`).join("")}</div>` : `<p class="empty">No timing data.</p>`}</div>
-    <div class="card"><h2>Overall score over time <small>${esc(S.host)}</small></h2>${Charts.line(trend.filter(t => t.overall != null).map(t => ({v: t.overall, label: t.started, short: t.started.slice(5, 10)})))}</div>
+    <div class="card"><h2>Overall score over time <small>${esc(S.site)}</small></h2>${Charts.line(trend.filter(t => t.overall != null).map(t => ({v: t.overall, label: t.started, short: t.started.slice(5, 10)})))}</div>
   </div>`;
 }
 
@@ -441,8 +441,8 @@ async function sitemap() {
 
 // ------------------------------------------------------------------ compare
 async function compare() {
-  const all = (await api("/api/scans")).filter(s => s.host === S.host && s.id !== S.id && s.status !== "running" && s.started < S.started);
-  if (!all.length) { $("#main").innerHTML = `${header()}<div class="card empty">This is the first scan of ${esc(S.host)}. Fix some issues, then press <b>Scan again</b> to see what got better and what broke.</div>`; return; }
+  const all = (await api("/api/scans")).filter(s => s.site === S.site && s.id !== S.id && s.status !== "running" && s.started < S.started);
+  if (!all.length) { $("#main").innerHTML = `${header()}<div class="card empty">This is the first scan of ${esc(S.site)}. Fix some issues, then press <b>Scan again</b> to see what got better and what broke.</div>`; return; }
   const other = cache.cmpWith || all[0].id;
   const c = await api(`/api/scans/${S.id}/compare/${other}`);
   const now = c.scores.now || {}, before = c.scores.before || {};

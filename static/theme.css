@@ -216,3 +216,11 @@ a.startcard:hover{border-color:var(--accent)}
 .wzpractice label:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
 .wzpractice label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
 @media (max-width:640px){.wzpractice{grid-template-columns:1fr}}
+
+/* ---------- Dashboard: one colour per website (validated categorical slots; light / dark) ---------- */
+:root{--s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--s5:#ee7fac;--s6:#008a17}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--s6:#0aac23}}
+:root[data-theme=dark]{--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--s6:#0aac23}
+.dfilter{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:10px 14px;margin-bottom:16px}
+.dfilter select{padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;min-width:260px}
+i.sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:7px;vertical-align:0}

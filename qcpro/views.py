@@ -6,8 +6,24 @@ from . import db
 from .rules import CATEGORY_LABEL, SEVERITIES, WEIGHT, info
 
 
+def site_of(url):
+    """Which website a URL belongs to: host plus starting folder, e.g. "localhost:8080/demo" or "example.com".
+    Two apps on one host (localhost:8080/demo and localhost:8080/shop) stay separate; a file name
+    like /index.html, and www., don't make a new site."""
+    if not url:
+        return ""
+    p = urlparse(url if "://" in url else "http://" + url)
+    host = p.netloc.lower().removeprefix("www.")
+    parts = [x for x in p.path.split("/") if x]
+    if parts and "." in parts[-1]:            # a page, not a folder
+        parts = parts[:-1]
+    return host + ("/" + parts[0] if parts else "")
+
+
 def scan(sid):
     s = db.q("SELECT * FROM scans WHERE id=?", (sid,), one=True)
+    if s:
+        s["site"] = site_of(s["url"])
     if s and s["status"] == "running":
         c = db.q("""SELECT COUNT(*) n, SUM(status='pass') p, SUM(status='warn') w, SUM(status='fail') f
                     FROM results WHERE scan_id=?""", (sid,), one=True)
@@ -19,8 +35,11 @@ def scan(sid):
 
 def scans(limit=50):
     """Scans for the list; one-page re-test scans made by the bug tracker are left out."""
-    return db.q("""SELECT id,url,host,mode,depth,status,started,finished,scores,summary FROM scans
+    rows = db.q("""SELECT id,url,host,mode,depth,status,started,finished,scores,summary FROM scans
                    WHERE settings NOT LIKE '%"retest_of"%' ORDER BY started DESC LIMIT ?""", (limit,))
+    for r in rows:
+        r["site"] = site_of(r["url"])
+    return rows
 
 
 def pages(sid):
@@ -93,13 +112,15 @@ def compare(sid, other):
 
 def trend(sid):
     s = scan(sid)
-    rows = db.q("SELECT id, started, scores FROM scans WHERE host=? AND status='done' AND started<=? AND settings NOT LIKE '%\"retest_of\"%' ORDER BY started DESC LIMIT 12",
+    rows = db.q("SELECT id, url, started, scores FROM scans WHERE host=? AND status='done' AND started<=? AND settings NOT LIKE '%\"retest_of\"%' ORDER BY started DESC LIMIT 200",
                 (s["host"], s["started"]))
+    rows = [r for r in rows if site_of(r["url"]) == s["site"]][:12]      # same website only, not just the same host
     return [{"id": r["id"], "started": r["started"], "overall": (r["scores"] or {}).get("overall"),
              "categories": (r["scores"] or {}).get("categories", {})} for r in reversed(rows)]
 
 
 def previous(sid):
     s = scan(sid)
-    r = db.q("SELECT id FROM scans WHERE host=? AND status='done' AND started<? AND settings NOT LIKE '%\"retest_of\"%' ORDER BY started DESC LIMIT 1", (s["host"], s["started"]), one=True)
+    rows = db.q("SELECT id, url FROM scans WHERE host=? AND status='done' AND started<? AND settings NOT LIKE '%\"retest_of\"%' ORDER BY started DESC LIMIT 200", (s["host"], s["started"]))
+    r = next((r for r in rows if site_of(r["url"]) == s["site"]), None)
     return r["id"] if r else None
