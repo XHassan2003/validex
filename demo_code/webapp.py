@@ -76,6 +76,17 @@ def api_health():
     return jsonify(status="ok")
 
 
+@bp.post("/subscribe")
+def subscribe():
+    """Newsletter sign-up form on the search page."""
+    email = (request.form.get("email") or "").strip()
+    if "@" not in email:
+        return Response("<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Subscribe</title></head>"
+                        "<body><p>Please enter a valid email address.</p><a href=\"/demo/search\">Back</a></body></html>", status=400)
+    return Response("<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Subscribed</title></head>"
+                    "<body><h1>Thank you</h1><p>We'll email new arrivals to you.</p><a href=\"/demo/search\">Back to search</a></body></html>")
+
+
 # ------------------------------------------------------------------ pages
 @bp.get("/sitemap.xml")
 def sitemap():
