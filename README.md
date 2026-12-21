@@ -1,6 +1,9 @@
 # Validex
 **By Syed Umer Ali Qazi** · codebase name: QuickCheck Pro (`qcpro/`)
 
+**Live site:** https://validex-ox04.onrender.com (free hosting: the first visit after a quiet spell
+takes about a minute to wake it, and data resets when it restarts)
+
 Validex is a testing portal with logins for Admin, QA and Developer users. It does
 **black-box testing** of websites, **white-box testing** of source code, keeps
 **test cases** that QA writes or uploads, and runs a full **bug life cycle**
