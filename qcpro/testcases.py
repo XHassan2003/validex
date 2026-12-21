@@ -238,7 +238,9 @@ def _save_run(user, case, status, actual, detail):
     db.x("UPDATE test_cases SET status=?, last_run=?, last_actual=? WHERE id=?", (status, now(), (actual or "")[:2000], case["id"]))
 
 
-def run(user, ids, default_base=""):
+def run(user, ids, default_base="", site=""):
+    """site: an address the user chose for this run; it wins over each case's own base URL.
+    default_base: used only for cases that have no address of their own."""
     cases = [c for c in (get(i) for i in ids) if c]
     if not cases:
         raise ValueError("Pick at least one test case to run.")
@@ -269,7 +271,7 @@ def run(user, ids, default_base=""):
         out_dir.mkdir(exist_ok=True)
         by_base = {}
         for c in bb:
-            by_base.setdefault(c["base_url"] or default_base, []).append(c)
+            by_base.setdefault(site or c["base_url"] or default_base, []).append(c)
         for base, cs in by_base.items():
             if not base:
                 for c in cs:
@@ -293,7 +295,7 @@ def run(user, ids, default_base=""):
     # code: pytest
     for c in cases:
         if c["type"] == "code":
-            r = whitebox.run_pytest(c["codebase_id"], c["script"] or "", c["base_url"] or default_base)
+            r = whitebox.run_pytest(c["codebase_id"], c["script"] or "", site or c["base_url"] or default_base)
             last = [l for l in r["output"].splitlines() if l.strip()]
             _save_run(user, c, r["status"], last[-1] if last else "", {"output": r["output"], "detail": last[-1] if last else ""})
             out.append({"id": c["id"], "code": c["code"], "status": r["status"]})

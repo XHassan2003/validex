@@ -594,8 +594,8 @@ def tc_import():
 def tc_run():
     b = request.get_json(silent=True) or {}
     ids = [int(i) for i in b.get("ids", []) if str(i).isdigit()][:100]
-    base = b.get("base_url") or request.host_url.rstrip("/") + "/demo/"
-    return _call(testcases.run, request.user, ids, base)
+    site = (b.get("base_url") or "").strip()        # the start wizard sends the address the user typed
+    return _call(testcases.run, request.user, ids, request.host_url.rstrip("/") + "/demo/", site)
 
 
 @app.get("/api/testcases/<int:tid>")
@@ -701,10 +701,27 @@ def _load_demo():
 app.register_blueprint(_load_demo(), url_prefix="/demo")
 
 
+def _also_listen_on_ipv6_loopback(port):
+    """Answer on ::1 as well as 127.0.0.1, both loopback only.
+
+    "localhost" can resolve to ::1 first (Windows does this). Browsers fall back to 127.0.0.1 at once,
+    but Python's requests waits about 2 seconds per call before it does. Scans and API tests make
+    many such calls to the practice site, so without this every one of them is slow.
+    """
+    import threading
+    from werkzeug.serving import make_server
+    try:
+        srv = make_server("::1", port, app, threaded=True)
+    except OSError:
+        return              # no IPv6 on this machine, or the port is taken there: 127.0.0.1 still works
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 8080))
     db.x("UPDATE scans SET status='error', error='Stopped: the server was restarted during the scan' WHERE status='running'")
     print(f"\n  Validex dashboard:         http://localhost:{port}\n  Practice site:             http://localhost:{port}/demo\n")
     if not auth.has_users():
         print("  First run: open the dashboard to create the admin account.\n")
+    _also_listen_on_ipv6_loopback(port)
     app.run(host="127.0.0.1", port=port, threaded=True)
