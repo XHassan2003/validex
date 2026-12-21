@@ -8,6 +8,7 @@ Runs a full scan.
      checks (security headers, 404 handling, duplicate titles, orphan pages).
   5. Scores are calculated and everything is saved to SQLite.
 """
+import os
 import threading
 import time
 import uuid
@@ -49,7 +50,8 @@ class Scan:
         self.mode = mode if mode in ("ui", "functional", "both") else "both"
         self.depth = depth if depth in PRESETS else "standard"
         self.limit = int(settings.get("max_pages") or PRESETS[self.depth]["pages"])
-        self.workers = PRESETS[self.depth]["workers"]
+        # each worker runs its own Chromium; VALIDEX_MAX_WORKERS caps them on small servers (512 MB free hosts)
+        self.workers = max(1, min(PRESETS[self.depth]["workers"], int(os.environ.get("VALIDEX_MAX_WORKERS") or 99)))
         self.settings = {**settings, "max_pages": self.limit}
         self.ui = self.mode in ("ui", "both")
         self.fn = self.mode in ("functional", "both")

@@ -1,14 +1,3 @@
----
-title: Validex
-emoji: ✅
-colorFrom: green
-colorTo: blue
-sdk: docker
-app_port: 7860
-pinned: false
-short_description: Black-box and white-box testing portal with bug tracking
----
-
 # Validex
 **By Syed Umer Ali Qazi** · codebase name: QuickCheck Pro (`qcpro/`)
 
@@ -111,21 +100,23 @@ python app.py
 Open http://localhost:8080 and click **Use the practice site**, then **Start scan**.
 Different port: `$env:PORT=8765; python app.py`.
 
-## Deploy it (Hugging Face Spaces, free)
+## Deploy it (Render, free)
 
 The `Dockerfile` builds everything Validex needs, Chromium included.
 
-1. On huggingface.co: **New Space** → SDK **Docker** → *Blank*, Space hardware **CPU basic (free)**.
-2. In the Space's **Settings → Variables and secrets**, add the secret **`ADMIN_PASSWORD`** (and optionally
-   `ADMIN_USERNAME`, default `admin`). The admin is created from it at start-up; the first-run setup page
-   is turned off in the container, so nobody else can make themselves admin.
-3. Push this repository to the Space's git address. The Space builds and starts on port 7860.
-4. Log in as the admin and add Tester and Developer accounts with strong passwords in **User management**.
+1. Sign in at **render.com** with GitHub → **New → Web Service** → pick this repository.
+2. Render finds the `Dockerfile` (language **Docker**). Choose instance type **Free**.
+3. Under **Environment Variables** add **`ADMIN_PASSWORD`** (and optionally `ADMIN_USERNAME`, default `admin`).
+   The admin is created from it at start-up; the first-run setup page is turned off in the container,
+   so nobody else can make themselves admin.
+4. **Deploy Web Service.** The first build takes several minutes. Every push to `main` redeploys.
+5. Log in as the admin and add Tester and Developer accounts with strong passwords in **User management**.
 
 Good to know:
-- Free Spaces keep no data between restarts: scans, bugs, test cases and users are reset, and the admin
-  is created again from the secret. They also sleep after 48 hours without visits.
-- If logging in fails on the Space page, open the app at its own address (`https://<user>-<space>.hf.space`).
+- Free services keep no data: scans, bugs, test cases and users are reset when the service restarts,
+  redeploys or sleeps, and the admin is created again from the secret.
+- They sleep after 15 minutes without visits; the next visit takes about a minute to wake it.
+- 512 MB of memory: scans use one browser at a time there (`VALIDEX_MAX_WORKERS=1`), so keep to Quick or Standard depth.
 - Developer and Admin accounts can run uploaded Python code on the server. Give those roles only to people you trust.
 - Any Docker host works the same way: `docker run -p 7860:7860 -e ADMIN_PASSWORD=… validex`.
 
