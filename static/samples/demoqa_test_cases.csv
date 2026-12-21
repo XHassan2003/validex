@@ -1,0 +1,44 @@
+case_id,title,action,target,value
+DQ01,Home page shows all six sections,goto,,/
+DQ01,,expect_count,.card,6
+DQ01,,expect_text,body,Book Store Application
+DQ02,Elements card opens the Elements page,goto,,/
+DQ02,,click,"text=""Elements""",
+DQ02,,expect_url,,/elements
+DQ03,Text box shows what was submitted,goto,,/text-box
+DQ03,,fill,#userName,Hassan Ali
+DQ03,,fill,#userEmail,hassan@example.com
+DQ03,,fill,#currentAddress,12 Mall Road Lahore
+DQ03,,click,#submit,
+DQ03,,expect_text,#output,Hassan Ali
+DQ03,,expect_text,#output,hassan@example.com
+DQ04,Text box rejects an invalid email,goto,,/text-box
+DQ04,,fill,#userName,Hassan Ali
+DQ04,,fill,#userEmail,not-an-email
+DQ04,,click,#submit,
+DQ04,,expect_visible,#userEmail.field-error,
+DQ05,Choosing Yes shows the selected answer,goto,,/radio-button
+DQ05,,click,label[for=yesRadio],
+DQ05,,expect_text,body,You have selected Yes
+DQ06,Web table search finds a person,goto,,/webtables
+DQ06,,fill,#searchBox,Cierra
+DQ06,,expect_text,table,Cierra
+DQ06,,expect_text,table,Insurance
+DQ07,Web table adds a new record,goto,,/webtables
+DQ07,,click,#addNewRecordButton,
+DQ07,,fill,#firstName,Validex
+DQ07,,fill,#lastName,Tester
+DQ07,,fill,#userEmail,tester@example.com
+DQ07,,fill,#age,30
+DQ07,,fill,#salary,50000
+DQ07,,fill,#department,QA
+DQ07,,click,#submit,
+DQ07,,expect_text,table,Validex
+DQ08,Click Me button shows its message,goto,,/buttons
+DQ08,,click,"text=""Click Me""",
+DQ08,,expect_text,body,You have done a dynamic click
+DQ09,Book Store login rejects a wrong password,goto,,/login
+DQ09,,fill,#userName,validex_demo_user
+DQ09,,fill,#password,Wrong-Pass-123
+DQ09,,click,#login,
+DQ09,,expect_text,body,Invalid username or password!
