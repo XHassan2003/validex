@@ -23,6 +23,30 @@ app.json.sort_keys = False
 app.secret_key = auth.secret_key()
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax", PERMANENT_SESSION_LIFETIME=timedelta(hours=12),
                   MAX_CONTENT_LENGTH=25 * 1024 * 1024)
+
+# ---------------- hosting settings (environment variables; a local run needs none of them)
+#   HOST=0.0.0.0            listen on every interface (inside a container), not just this computer
+#   VALIDEX_BEHIND_PROXY=1  trust the host's proxy for the real scheme and address (https://…)
+#   VALIDEX_EMBEDDED=1      the app is shown inside another site's frame (Hugging Face Spaces):
+#                           the login cookie must then be SameSite=None and HTTPS-only
+#   ADMIN_USERNAME / ADMIN_PASSWORD   create the admin at start-up when there are no users yet
+#   VALIDEX_NO_WEB_SETUP=1  turn off the first-run setup page, so a stranger can't make themselves admin
+if os.environ.get("VALIDEX_BEHIND_PROXY") == "1":
+    from werkzeug.middleware.proxy_fix import ProxyFix
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+if os.environ.get("VALIDEX_EMBEDDED") == "1":
+    app.config.update(SESSION_COOKIE_SAMESITE="None", SESSION_COOKIE_SECURE=True)
+WEB_SETUP = os.environ.get("VALIDEX_NO_WEB_SETUP") != "1"
+
+
+def _admin_from_environment():
+    password = os.environ.get("ADMIN_PASSWORD", "")
+    if password and not auth.has_users():
+        auth.create_user(os.environ.get("ADMIN_USERNAME") or "admin", "Administrator", "admin", password)
+        print("  Admin account created from ADMIN_USERNAME / ADMIN_PASSWORD.")
+
+
+_admin_from_environment()
 SAFE = re.compile(r"^[\w-]+$")
 
 
@@ -255,6 +279,8 @@ def auth_setup():
     """First run only: creates the admin, and optionally demo QA and developer accounts."""
     if auth.has_users():
         return jsonify(error="Setup is already done. Log in instead."), 400
+    if not WEB_SETUP:
+        return jsonify(error="Setup from the web is turned off here. Set the ADMIN_PASSWORD secret on the server and restart it."), 403
     if request.headers.get("X-Requested-With") != "QuickCheck":
         return jsonify(error="Request blocked: missing app header."), 400
     b = request.get_json(silent=True) or {}
@@ -719,9 +745,12 @@ def _also_listen_on_ipv6_loopback(port):
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 8080))
+    host = os.environ.get("HOST", "127.0.0.1")
     db.x("UPDATE scans SET status='error', error='Stopped: the server was restarted during the scan' WHERE status='running'")
     print(f"\n  Validex dashboard:         http://localhost:{port}\n  Practice site:             http://localhost:{port}/demo\n")
     if not auth.has_users():
-        print("  First run: open the dashboard to create the admin account.\n")
-    _also_listen_on_ipv6_loopback(port)
-    app.run(host="127.0.0.1", port=port, threaded=True)
+        print("  First run: open the dashboard to create the admin account.\n" if WEB_SETUP else
+              "  No users and web setup is off: set ADMIN_PASSWORD and restart.\n")
+    if host in ("127.0.0.1", "localhost"):
+        _also_listen_on_ipv6_loopback(port)
+    app.run(host=host, port=port, threaded=True)

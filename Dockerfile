@@ -1,0 +1,30 @@
+# Validex in a container: used by Hugging Face Spaces (Docker), and works on any Docker host.
+#   docker build -t validex .
+#   docker run -p 7860:7860 -e ADMIN_PASSWORD=choose-a-strong-one validex
+FROM python:3.12-slim
+
+ENV PYTHONUNBUFFERED=1 \
+    PLAYWRIGHT_BROWSERS_PATH=/ms-playwright \
+    HOST=0.0.0.0 \
+    PORT=7860 \
+    VALIDEX_BEHIND_PROXY=1 \
+    VALIDEX_EMBEDDED=1 \
+    VALIDEX_NO_WEB_SETUP=1
+
+WORKDIR /app
+COPY requirements.txt .
+# Chromium and the system libraries it needs, installed where every user can run it
+RUN pip install --no-cache-dir -r requirements.txt \
+ && python -m playwright install --with-deps chromium \
+ && rm -rf /var/lib/apt/lists/*
+
+COPY . .
+# Optional accessibility engine; the built-in checks are used if the download fails
+RUN python get_assets.py || echo "axe-core not downloaded: built-in accessibility checks will be used"
+
+# Hugging Face runs the container as user 1000; data/ must be writable by it
+RUN useradd -m -u 1000 user && mkdir -p data && chown -R user /app
+USER user
+
+EXPOSE 7860
+CMD ["python", "app.py"]
